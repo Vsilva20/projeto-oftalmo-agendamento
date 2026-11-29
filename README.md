@@ -2,7 +2,7 @@
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 
-A etapa A1 prepara o ambiente local com PostgreSQL, n8n e uma tela de diagnóstico em Streamlit. Todos os dados usados no projeto serão sintéticos.
+A etapa A1 foi concluída com a validação no notebook do ambiente local com PostgreSQL, n8n e a tela de diagnóstico em Streamlit. A próxima etapa é A2, dedicada ao banco de dados. Todos os dados usados no projeto serão sintéticos.
 
 ## Stack
 
