@@ -61,15 +61,15 @@ A expiração também pode ser processada manualmente ou por um workflow futuro.
 
 ```sql
 BEGIN;
-SELECT pg_advisory_xact_lock(83201, 2);
+SELECT pg_catalog.pg_advisory_xact_lock(83201, 2);
 SELECT oftalmo.expire_offer(id)
 FROM oftalmo.slot_offers
-WHERE status = 'pending' AND expires_at <= statement_timestamp()
+WHERE status = 'pending' AND expires_at <= pg_catalog.statement_timestamp()
 ORDER BY expires_at, id;
 COMMIT;
 ```
 
-Após a expiração, uma vaga que ainda esteja no futuro pode voltar a ser oferecida com `create_slot_offer` usando a origem mais recente. A expiração por si só libera a vaga sem enviar uma nova oferta.
+Após a expiração, uma vaga que ainda esteja no futuro pode voltar a ser oferecida com `oftalmo.create_slot_offer` usando a origem mais recente. A expiração por si só libera a vaga sem enviar uma nova oferta.
 
 ## Transações e concorrência
 

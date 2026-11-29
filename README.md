@@ -2,7 +2,7 @@
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 
-A etapa A1 foi concluída com a validação no notebook do ambiente local com PostgreSQL, n8n e a tela de diagnóstico em Streamlit. A A2 implementa a camada operacional e o motor de elegibilidade no PostgreSQL e aguarda validação no notebook. Todos os dados usados no projeto serão sintéticos.
+A etapa A1 foi concluída no notebook. A A2, que implementa a camada operacional e o motor de elegibilidade no PostgreSQL, está funcionalmente concluída para o MVP. Seu encerramento depende da confirmação do reset. B1 é a próxima etapa. Todos os dados usados no projeto serão sintéticos.
 
 ## Stack
 
@@ -171,6 +171,34 @@ O reset substitui os dados operacionais do schema `oftalmo` pelos dados sintéti
 ```powershell
 docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -f /tmp/oftalmo-a2/reset_demo.sql
 ```
+
+Para confirmar o reset, verifique se o script terminou com sucesso e consulte os indicadores.
+
+```powershell
+docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -c 'SELECT * FROM oftalmo.operational_indicators;'
+```
+
+O cenário restaurado deve apresentar 40 consultas agendadas, 35 realizadas, 10 com `no_show`, 5 canceladas, 15 vagas futuras disponíveis e 50 pacientes na fila ativa. Os contadores de reservas, ofertas e recuperações devem voltar a zero.
+
+### Recuperar bloqueios no PostgreSQL
+
+Se o reset ou outra operação ficar aguardando, use uma segunda sessão `psql` no notebook para identificar as sessões bloqueadas e os PIDs que as bloqueiam. Os objetos de diagnóstico pertencem ao schema do sistema `pg_catalog`.
+
+```sql
+SELECT pid, wait_event, pg_catalog.pg_blocking_pids(pid) AS pids_bloqueadores
+FROM pg_catalog.pg_stat_activity
+WHERE datname = pg_catalog.current_database() AND wait_event_type = 'Lock'
+ORDER BY pid;
+```
+
+Na sessão que detém o bloqueio, encerre a transação de teste com `ROLLBACK;` se ainda tiver acesso a ela. Se o bloqueio persistir e for necessário interromper temporariamente o acesso ao banco local, reinicie apenas o serviço `postgres`.
+
+```powershell
+docker compose restart postgres
+docker compose ps postgres
+```
+
+O restart encerra as conexões, reverte transações ainda não confirmadas e libera seus bloqueios. O volume `postgres_data` conserva os dados confirmados. Aguarde o estado `healthy`, reconecte o `psql` e execute novamente o reset se for a operação que ficou interrompida. Confirme o resultado pelos indicadores acima. [Docker Compose restart](https://docs.docker.com/reference/cli/docker/compose/restart/) · [Bloqueios explícitos no PostgreSQL 17](https://www.postgresql.org/docs/17/explicit-locking.html)
 
 Consulte o [contrato do banco](docs/database_contract.md) para estados, funções, indicadores e expiração de ofertas, e o [contrato dos webhooks](docs/api_contract.md) para as próximas automações.
 

@@ -1,5 +1,7 @@
 # Teste de concorrência em duas sessões
 
+A validação manual foi parcial. Houve espera por bloqueios consultivos, inclusive durante o reset. A execução completa deste roteiro permanece uma pendência técnica não bloqueante para o MVP. Para recuperar sessões bloqueadas, consulte o [procedimento no README](../README.md#recuperar-bloqueios-no-postgresql).
+
 Use o notebook com PostgreSQL em execução e o cenário inicial da A2 carregado. A vaga `97` já está disponível e seu agendamento de origem `97` está cancelado. Abra dois terminais PowerShell na raiz do repositório e execute o comando abaixo em ambos.
 
 ```powershell
@@ -36,7 +38,7 @@ docker compose exec postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_S
 
 ## Duas vagas com o mesmo candidato preferido
 
-Restaure o cenário com o reset documentado no [README](../README.md#restaurar-o-cenário-da-a2). Repita os passos, usando `create_slot_offer(97, 97)` na sessão A e `create_slot_offer(100, 100)` na sessão B. Após o `COMMIT` da sessão A, a sessão B também deve criar uma oferta. Como B já está reservado para a vaga `97`, a vaga `100` deve selecionar C.
+Restaure o cenário com o reset documentado no [README](../README.md#restaurar-o-cenário-da-a2). Repita os passos, usando `oftalmo.create_slot_offer(97, 97)` na sessão A e `oftalmo.create_slot_offer(100, 100)` na sessão B. Após o `COMMIT` da sessão A, a sessão B também deve criar uma oferta. Como B já está reservado para a vaga `97`, a vaga `100` deve selecionar C.
 
 ```sql
 SELECT slot_id, waiting_list_id, patient_id

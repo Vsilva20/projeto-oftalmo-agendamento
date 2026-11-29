@@ -3,8 +3,8 @@
 | Etapa | Escopo | Estado |
 | --- | --- | --- |
 | A1 | Infraestrutura | Concluída e validada no notebook |
-| A2 | Banco de dados e motor de elegibilidade | Implementada, aguardando validação operacional no notebook |
-| B1 | Automação de cancelamento | Pendente |
+| A2 | Banco de dados e motor de elegibilidade | Funcionalmente concluída para o MVP. Encerramento condicionado à confirmação do reset. |
+| B1 | Automação de cancelamento | Próxima etapa, pendente de início |
 | B2 | Automação de respostas | Pendente |
 | C1 | Dashboard | Pendente |
 | C2 | Simulador do paciente | Pendente |
@@ -64,10 +64,13 @@ As versões acima constam no [README](../README.md) e na configuração do proje
 - Conferência estática dos arquivos SQL e das assinaturas documentadas, da distribuição e dos IDs do seed e da cobertura dos casos T01–T16.
 - Análise de sintaxe dos blocos PowerShell do README e conferência dos exemplos JSON e links locais.
 
-### Validação pendente no notebook
+### Resultados confirmados no notebook
 
-- Aplicar o schema, as funções e o seed no PostgreSQL 17 existente.
-- Executar T01–T16, reproduzir o cenário demonstrativo, verificar os indicadores e confirmar o reset.
-- Executar o [teste de concorrência em duas sessões](../tests/test_concurrency.md).
+- PostgreSQL 17.12 e n8n 2.49.8 operacionais, com consultas ao PostgreSQL pelo n8n validadas.
+- Schema `oftalmo` criado com seis tabelas e as funções SQL operacionais. Dados sintéticos validados.
+- Testes funcionais T01–T16 aprovados. Criação de ofertas e reserva de vagas validadas. A rejeição de operações em vagas indisponíveis foi observada.
 
-O procedimento de instalação e teste está no [README](../README.md). A validação operacional da A2 permanece pendente.
+### Pendências de encerramento
+
+- **Reset do cenário.** A confirmação da restauração dos dados sintéticos após o reset é a condição para encerrar formalmente a A2. [Procedimento de reset](../README.md#restaurar-o-cenário-da-a2)
+- **Concorrência.** Na execução parcial em duas sessões, `pg_catalog.pg_stat_activity` mostrou operações aguardando bloqueios consultivos, incluindo o reset. A validação completa foi adiada e segue sem aprovação. É uma pendência técnica não bloqueante para o MVP. [Roteiro de concorrência](../tests/test_concurrency.md) · [Recuperação de bloqueios](../README.md#recuperar-bloqueios-no-postgresql)
