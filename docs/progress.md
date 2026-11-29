@@ -3,7 +3,7 @@
 | Etapa | Escopo | Estado |
 | --- | --- | --- |
 | A1 | Infraestrutura | Concluída e validada no notebook |
-| A2 | Banco de dados | Próxima etapa, pendente de início |
+| A2 | Banco de dados e motor de elegibilidade | Implementada, aguardando validação operacional no notebook |
 | B1 | Automação de cancelamento | Pendente |
 | B2 | Automação de respostas | Pendente |
 | C1 | Dashboard | Pendente |
@@ -51,3 +51,23 @@ As versões acima constam no [README](../README.md) e na configuração do proje
 - Execução individual de `docker compose config --quiet` e `docker compose config --services`.
 - Conferência das portas publicadas e chamada direta a `http://localhost:5678/healthz` a partir do notebook.
 - Teste da recuperação do diagnóstico após a parada e a retomada do n8n e do PostgreSQL.
+
+## A2 — Banco de dados e motor de elegibilidade
+
+- Schema operacional `oftalmo` com seis tabelas, restrições de integridade e view de indicadores.
+- Funções transacionais de seleção, cancelamento, oferta, recusa, aceite e expiração. As mudanças de estado e os eventos são gravados na mesma transação.
+- Seed determinístico com 150 pacientes fictícios, 100 vagas e 50 entradas na fila. Reset transacional e roteiro de demonstração com oferta para B e recuperação por C.
+- Testes SQL T01–T16, roteiro de concorrência em duas sessões e contratos do banco e dos webhooks futuros.
+
+### Verificações realizadas no desktop
+
+- Conferência estática dos arquivos SQL e das assinaturas documentadas, da distribuição e dos IDs do seed e da cobertura dos casos T01–T16.
+- Análise de sintaxe dos blocos PowerShell do README e conferência dos exemplos JSON e links locais.
+
+### Validação pendente no notebook
+
+- Aplicar o schema, as funções e o seed no PostgreSQL 17 existente.
+- Executar T01–T16, reproduzir o cenário demonstrativo, verificar os indicadores e confirmar o reset.
+- Executar o [teste de concorrência em duas sessões](../tests/test_concurrency.md).
+
+O procedimento de instalação e teste está no [README](../README.md). A validação operacional da A2 permanece pendente.

@@ -2,7 +2,7 @@
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 
-A etapa A1 foi concluída com a validação no notebook do ambiente local com PostgreSQL, n8n e a tela de diagnóstico em Streamlit. A próxima etapa é A2, dedicada ao banco de dados. Todos os dados usados no projeto serão sintéticos.
+A etapa A1 foi concluída com a validação no notebook do ambiente local com PostgreSQL, n8n e a tela de diagnóstico em Streamlit. A A2 implementa a camada operacional e o motor de elegibilidade no PostgreSQL e aguarda validação no notebook. Todos os dados usados no projeto serão sintéticos.
 
 ## Stack
 
@@ -30,16 +30,18 @@ A etapa A1 foi concluída com a validação no notebook do ambiente local com Po
 ├── .gitignore
 ├── README.md
 ├── AGENTS.md
-├── database/
+├── database/            # schema, funções, população e reset da A2
 ├── workflows/
 ├── dashboard/
 │   ├── Dockerfile
 │   ├── .dockerignore
 │   ├── requirements.txt
 │   └── app.py
-├── tests/
+├── tests/               # regras de negócio e roteiro de concorrência
 └── docs/
     ├── architecture.md
+    ├── api_contract.md
+    ├── database_contract.md
     └── progress.md
 ```
 
@@ -110,6 +112,67 @@ Use `docker compose stop` para parar, `docker compose start` para retomar e `doc
 
 5. Execute `docker compose stop n8n` e clique no botão do Streamlit. O diagnóstico do n8n deve mostrar uma mensagem controlada e o PostgreSQL deve continuar conectado. Execute `docker compose start n8n` e verifique novamente após o retorno do serviço. Para testar o PostgreSQL, repita com `docker compose stop postgres` e `docker compose start postgres`. Aguarde o estado `healthy` antes da nova tentativa.
 6. Se um serviço falhar ao iniciar ou uma porta estiver ocupada, consulte `docker compose ps` e `docker compose logs --tail 100 postgres n8n streamlit`. Se o PostgreSQL estiver saudável e a consulta falhar, confira as variáveis do `.env` e a credencial já inicializada no volume.
+
+## Aplicar a A2 no notebook
+
+Na raiz do repositório, com o container `postgres` em execução, copie os scripts para o container e aplique-os na ordem abaixo. Os arquivos são copiados para preservar o UTF-8 e permitir que o `psql` resolva caminhos relativos no reset. A primeira aplicação cria o schema `oftalmo` no banco existente. Para repor dados em um schema já criado, use o reset.
+
+```powershell
+$scripts = @(
+    './database/schema.sql',
+    './database/functions.sql',
+    './database/seed.sql',
+    './database/reset_demo.sql',
+    './tests/test_business_rules.sql'
+)
+
+docker compose exec -T postgres mkdir -p /tmp/oftalmo-a2
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar o diretório no container' }
+foreach ($script in $scripts) {
+    docker compose cp $script 'postgres:/tmp/oftalmo-a2/'
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao copiar $script" }
+}
+
+foreach ($script in @('schema.sql', 'functions.sql', 'seed.sql', 'test_business_rules.sql')) {
+    docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -f "/tmp/oftalmo-a2/$script"
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao executar $script" }
+}
+```
+
+O seed exige tabelas vazias e insere 150 pacientes fictícios, 100 vagas e 50 entradas na fila. Os testes T01–T16 exigem o cenário inicial. As mudanças de dados são revertidas ao final de cada grupo de testes. Como identidades podem avançar mesmo com `ROLLBACK`, obtenha os IDs gerados nos resultados das funções. Para repetir apenas os testes com o cenário inicial e os arquivos já copiados, use o comando abaixo. O teste de concorrência usa [duas sessões do PostgreSQL](tests/test_concurrency.md).
+
+```powershell
+docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -f /tmp/oftalmo-a2/test_business_rules.sql
+```
+
+### Demonstrar cancelamento, recusa e aceite
+
+Com o cenário inicial, execute o bloco abaixo. Ele cancela o agendamento `1` na vaga `1`, recusa a oferta de B (paciente `102`) e aceita a de C (paciente `103`). As variáveis do `psql` capturam os IDs gerados.
+
+```powershell
+@'
+BEGIN;
+SELECT (oftalmo.cancel_and_reoffer(1)->>'offer_id')::bigint AS offer_b \gset
+SELECT (oftalmo.reject_offer(:offer_b)->>'next_offer_id')::bigint AS offer_c \gset
+SELECT oftalmo.accept_offer(:offer_c) AS accepted_offer;
+SELECT id, patient_id, status, source_offer_id FROM oftalmo.appointments WHERE slot_id = 1 ORDER BY id;
+SELECT id, patient_id, priority, entered_at, status FROM oftalmo.waiting_list WHERE id IN (2, 3) ORDER BY id;
+SELECT recoveries_total, recovered_slots_occupied FROM oftalmo.operational_indicators;
+COMMIT;
+'@ | docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1
+```
+
+O agendamento `1` deve continuar `cancelled`, com um novo agendamento `scheduled` para C. B segue na fila com prioridade 2 e a data de entrada original. Os dois indicadores de recuperação devem valer 1.
+
+### Restaurar o cenário da A2
+
+O reset substitui os dados operacionais do schema `oftalmo` pelos dados sintéticos iniciais. O `psql` usa `\ir seed.sql` para ler o seed na mesma pasta do script de reset. Os dois arquivos devem estar em `/tmp/oftalmo-a2` no container, conforme os comandos de cópia acima.
+
+```powershell
+docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -f /tmp/oftalmo-a2/reset_demo.sql
+```
+
+Consulte o [contrato do banco](docs/database_contract.md) para estados, funções, indicadores e expiração de ofertas, e o [contrato dos webhooks](docs/api_contract.md) para as próximas automações.
 
 ## Colaboração Git
 
