@@ -1,0 +1,57 @@
+services:
+  postgres:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment: &postgres_env
+      POSTGRES_DB: ${POSTGRES_DB:?Defina POSTGRES_DB no .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  n8n:
+    image: n8nio/n8n:2.49.8-debian
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      DB_TYPE: sqlite
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Defina N8N_ENCRYPTION_KEY no .env}
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_HOST: localhost
+      N8N_LISTEN_ADDRESS: "0.0.0.0"
+      N8N_PROTOCOL: http
+      TZ: ${TZ:-America/Sao_Paulo}
+      GENERIC_TIMEZONE: ${TZ:-America/Sao_Paulo}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  streamlit:
+    build:
+      context: ./dashboard
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *postgres_env
+      DB_HOST: ${DB_HOST:-postgres}
+      DB_PORT: "${DB_PORT:-5432}"
+      N8N_BASE_URL: ${N8N_BASE_URL:-http://n8n:5678}
+    volumes:
+      - ./dashboard:/app:ro
+
+volumes:
+  postgres_data:
+  n8n_data:
