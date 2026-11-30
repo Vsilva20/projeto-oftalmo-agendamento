@@ -41,3 +41,7 @@ As páginas consultam o estado do banco em cada carregamento e rerun. Após um c
 ## Simulação de atendimento
 
 `simulator.py` reconstrói a conversa com as ofertas e o agendamento vinculado ao paciente selecionado. O cliente B2 valida a resposta e a página relê as tabelas operacionais antes de exibir a confirmação. A conversa é uma visualização local do PostgreSQL. A reoferta e a gravação de respostas continuam a cargo da B2 e das funções do banco.
+
+## Operação da demonstração
+
+Os volumes nomeados conservam os dados do PostgreSQL e as configurações, credenciais e workflows do n8n. O script de inicialização usa os containers instalados. O reset executa os scripts SQL operacionais com limites de espera e repõe o cenário sintético. Consulte o [roteiro da demonstração](demo_script.md).

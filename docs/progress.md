@@ -8,8 +8,8 @@
 | B2 | Automação de respostas | Concluída, publicada e validada por HTTP e PostgreSQL |
 | C1 | Dashboard | Concluída e validada no notebook |
 | C2 | Simulador do paciente | Concluída e validada no notebook |
-| D1 | Machine Learning (opcional) | Pendente |
-| E1 | Integração e demonstração | Próxima etapa obrigatória, aguarda autorização |
+| D1 | Machine Learning (opcional) | Adiada para depois do MVP |
+| E1 | Integração e demonstração | Concluída e pronta para apresentação |
 
 ## A1 — Infraestrutura
 
@@ -165,3 +165,20 @@ Validado no notebook em 30/11/2026, na branch `develop`. O simulador usa duas á
 - O cliente existente chamou a B2 publicada com duas respostas duplicadas na oferta 5 já encerrada. Ambas retornaram conflito, com estado, eventos e indicadores iguais antes e depois da verificação. O Streamlit respondeu HTTP 200. Sem reset ou nova resposta persistida.
 
 O histórico usa um container rolável nativo. Como o Streamlit renderiza cada botão em seu próprio elemento, o conjunto de respostas rápidas fica em um bloco irmão do balão, estilizado para parecer parte da mesma oferta. A etapa E1 aguarda autorização.
+
+## E1 — Homologação final
+
+Homologação concluída em 30/11/2026 no notebook, na branch `develop`. O fluxo da apresentação foi executado em duas bases restauradas, primeiro por HTTP e depois pela interface Streamlit com AppTest. O reset final deixou o ambiente no início do roteiro.
+
+| Critérios | Resultado observado |
+| --- | --- |
+| Docker Compose, PostgreSQL, n8n e Streamlit | PASS. Engine 29.9.3, Compose 5.7.1, PostgreSQL saudável e healthchecks HTTP 200. n8n e Streamlit no loopback, PostgreSQL na rede interna e dois volumes nomeados. Variáveis obrigatórias verificadas sem exibir valores secretos. O Git ignora o `.env`. |
+| Regras SQL e bloqueios | PASS. Seis tabelas, oito funções, view de indicadores, restrições e 22 índices no schema. T01–T16 passaram com `ROLLBACK`, `ON_ERROR_STOP=1` e timeouts. A inspeção encontrou zero transações indevidamente abertas e zero locks consultivos ou em espera. |
+| B1 e B2 publicadas, funcionais e versionadas | PASS. Os exports publicados corresponderam aos JSONs da `develop` antes e depois do stop/start. `tests/test_workflows.ps1` validou HTTP 200, 400, 404 e 409 e confirmou o estado no banco. Usou ofertas 11 e 12 e agendamento 105, pois os testes SQL avançaram as identidades ao executar. |
+| Dashboard e simulador | PASS. `test_dashboard.py` e `test_simulator.py` passaram. Os testes cobriram filtros, gráficos com dados do banco, diagnóstico, histórico, isolamento entre pacientes, expiração, HTTP 410, falha operacional e timeout sem repetição. Os casos 410 e 500 foram simulados na interface. |
+| Fluxo ponta a ponta e indicadores | PASS pela interface com AppTest. A Agenda cancelou o agendamento 1 via B1. O paciente 102 recusou a oferta 1 e manteve a prioridade e a data de entrada. O 103 aceitou a oferta 2 via B2 e recebeu o agendamento 101. A vaga 1 ficou ocupada, com uma recuperação, 49 pacientes em fila ativa, zero ofertas pendentes e dez eventos. |
+| Persistência e acesso ao n8n | PASS. O stop/start preservou os mesmos containers e o estado de ofertas, agenda e eventos. Os dois webhooks responderam aos conflitos esperados depois da retomada, confirmando a conexão PostgreSQL do n8n. O desenvolvedor confirmou que a conta continuava acessível e que não havia execuções `Running` ou `Waiting`. |
+| Scripts, documentação e reset reproduzível | PASS. `scripts/start_demo.ps1` aguarda os serviços existentes e `scripts/reset_demo.ps1` pede confirmação e verifica o banco. [README](../README.md), [arquitetura](architecture.md) e [roteiro](demo_script.md) atualizados. |
+| Cenário inicial e prontidão | PASS. Reset final confirmado com 150 pacientes, 100 vagas, 90 agendamentos, 50 entradas na fila, zero ofertas, eventos e recuperações. O agendamento 1 está futuro e a vaga 1 ocupada. AppTest confirmou os indicadores iniciais e a conversa vazia. |
+
+Limites da liberação acadêmica. O roteiro completo de concorrência segue pendente. As ofertas vencidas são identificadas pela interface e a B2 trata uma tentativa de resposta fora do prazo. A expiração periódica e Machine Learning ficaram fora do MVP. O projeto usa dados sintéticos, critérios experimentais e comunicação simulada em ambiente local. A validação não se estende a produção ou eficácia clínica.

@@ -2,7 +2,7 @@
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 
-A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 estão publicadas no n8n local e passaram pelo teste HTTP com confirmação no PostgreSQL. A execução completa do roteiro de concorrência da A2 segue pendente. A C1 foi validada no notebook com seis páginas e cancelamento via B1. A C2 foi validada no notebook com recusa, reoferta e aceite pelo simulador. A E1 é a próxima etapa obrigatória. O projeto usa dados sintéticos.
+A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 estão publicadas no n8n local e passaram pelo teste HTTP com confirmação no PostgreSQL. A execução completa do roteiro de concorrência da A2 segue pendente. A C1 foi validada no notebook com seis páginas e cancelamento via B1. A C2 foi validada no notebook com recusa, reoferta e aceite pelo simulador. A E1 homologou o fluxo completo e deixou o cenário inicial pronto para apresentação. O projeto usa dados sintéticos.
 
 ## Stack
 
@@ -83,7 +83,7 @@ Cada máquina mantém seu próprio `.env`. Preserve os valores associados aos vo
 
 ## Inicialização e operação
 
-Execute no notebook. O primeiro comando deve terminar sem erros e o segundo deve listar `postgres`, `n8n` e `streamlit`. Só então inicie os serviços.
+Na primeira instalação, execute no notebook. O primeiro comando deve terminar sem erros e o segundo deve listar `postgres`, `n8n` e `streamlit`. Só então inicie os serviços.
 
 ```powershell
 docker compose config --quiet
@@ -99,6 +99,10 @@ docker compose ps
 | PostgreSQL | `postgres:5432`, pela rede do Compose |
 
 Use `docker compose stop` para parar, `docker compose start` para retomar e `docker compose restart` para reiniciar os containers existentes. Após mudar o Compose ou o `.env`, reaplique a configuração com `docker compose up -d`. Após mudar as dependências, execute `docker compose up -d --build --no-deps streamlit`. Alterações de código em `dashboard/` são carregadas a partir da pasta montada.
+
+## Executar um ambiente já instalado
+
+Na raiz do projeto, rode `./scripts/start_demo.ps1`. Ele inicia os containers existentes e aguarda os healthchecks. Para a apresentação, siga o [roteiro da demonstração](docs/demo_script.md). Ao encerrar, use `docker compose stop` para preservar os volumes.
 
 ## Dashboard da C1
 
@@ -227,6 +231,9 @@ O agendamento `1` deve continuar `cancelled`, com um novo agendamento `scheduled
 
 ### Restaurar o cenário da A2
 
+No ambiente já instalado, use `./scripts/reset_demo.ps1` após verificar no n8n que não há execuções em andamento. O script pede confirmação, confere transações e bloqueios no PostgreSQL e valida o estado inicial. Os comandos SQL abaixo documentam o procedimento manual.
+
+
 O reset substitui os dados operacionais do schema `oftalmo` pelos dados sintéticos iniciais. Execute-o após autorização e com os webhooks sem chamadas em andamento. O `psql` usa `\ir seed.sql` para ler o seed na mesma pasta do script de reset. Os dois arquivos devem estar em `/tmp/oftalmo-a2` no container, conforme os comandos de cópia acima.
 
 ```powershell
@@ -312,6 +319,10 @@ docker compose exec -T n8n n8n export:workflow --id=vR1T6GiRTqoCfzmL --published
 Os backups do notebook foram guardados no volume do n8n em `/home/node/.n8n/oftalmo-b1-b2-backup-20261129/`. [CLI oficial do n8n](https://docs.n8n.io/hosting/cli-commands/)
 
 Consulte o [contrato do banco](docs/database_contract.md) para estados, funções, indicadores e expiração de ofertas.
+
+## Limitações do MVP
+
+O projeto é uma prova de conceito acadêmica executada localmente com dados exclusivamente sintéticos. A comunicação do paciente é simulada, sem integração com WhatsApp ou sistemas municipais. A elegibilidade usa regras e as prioridades são experimentais. Machine Learning e automação periódica de expiração ficaram fora do MVP. O roteiro completo de concorrência da A2 permanece pendente. A validação cobre a demonstração acadêmica. Requisitos completos de produção e eficácia clínica estão fora dessa validação.
 
 ## Colaboração Git
 
