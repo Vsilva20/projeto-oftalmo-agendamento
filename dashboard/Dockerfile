@@ -5,7 +5,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
-COPY app.py .
+COPY app.py database.py services.py components.py views.py .
+COPY .streamlit .streamlit
 
 EXPOSE 8501
 

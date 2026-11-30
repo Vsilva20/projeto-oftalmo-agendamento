@@ -2,7 +2,7 @@
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 
-A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 estão publicadas no n8n local e passaram pelo teste HTTP com confirmação no PostgreSQL. A execução completa do roteiro de concorrência da A2 segue pendente. C1 é a próxima etapa e aguarda autorização. O projeto usa dados sintéticos.
+A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 estão publicadas no n8n local e passaram pelo teste HTTP com confirmação no PostgreSQL. A execução completa do roteiro de concorrência da A2 segue pendente. A C1 foi validada no notebook com seis páginas e cancelamento via B1. C2 é a próxima etapa. O projeto usa dados sintéticos.
 
 ## Stack
 
@@ -12,7 +12,7 @@ A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 est�
 | PostgreSQL | Imagem oficial [`postgres:17.12`](https://hub.docker.com/_/postgres/tags?name=17.12) |
 | n8n self-hosted | Imagem oficial estável [`n8nio/n8n:2.49.8-debian`](https://hub.docker.com/layers/n8nio/n8n/2.49.8-debian/images/sha256-14aad5fd1a79683b4a650a80bb26fca4f99411a0feb4b0029d6fe3629fb9207f), com SQLite interno |
 | Python | Imagem oficial [`python:3.12.16-slim`](https://hub.docker.com/_/python/tags?name=3.12.16-slim) |
-| Dependências Python | Streamlit 1.67.0, psycopg 3.3.9 com extra `binary` e requests 2.34.2 |
+| Dependências Python | Streamlit 1.67.0, psycopg 3.3.9 com extra `binary`, requests 2.34.2, pandas 3.1.1 e Plotly 6.7.0 |
 
 ## Pré-requisitos
 
@@ -36,7 +36,12 @@ A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 est�
 │   ├── Dockerfile
 │   ├── .dockerignore
 │   ├── requirements.txt
-│   └── app.py
+│   ├── app.py           # navegação
+│   ├── views.py         # seis páginas
+│   ├── components.py   # filtros e apresentação
+│   ├── database.py     # leituras do PostgreSQL
+│   ├── services.py     # cliente HTTP do n8n
+│   └── .streamlit/     # tema e exibição de erros
 ├── tests/               # regras SQL, webhooks HTTP e roteiro de concorrência
 └── docs/
     ├── architecture.md
@@ -92,7 +97,37 @@ docker compose ps
 | Streamlit | [http://localhost:8501](http://localhost:8501) |
 | PostgreSQL | `postgres:5432`, pela rede do Compose |
 
-Use `docker compose stop` para parar, `docker compose start` para retomar e `docker compose restart` para reiniciar os containers existentes. Após mudar o Compose ou o `.env`, reaplique a configuração com `docker compose up -d`. Após mudar as dependências, execute `docker compose up -d --build streamlit`. Alterações em `dashboard/app.py` são carregadas a partir da pasta montada.
+Use `docker compose stop` para parar, `docker compose start` para retomar e `docker compose restart` para reiniciar os containers existentes. Após mudar o Compose ou o `.env`, reaplique a configuração com `docker compose up -d`. Após mudar as dependências, execute `docker compose up -d --build --no-deps streamlit`. Alterações de código em `dashboard/` são carregadas a partir da pasta montada.
+
+## Dashboard da C1
+
+Abra [http://localhost:8501](http://localhost:8501). A barra lateral oferece **Atualizar dados** e seis páginas. As datas são apresentadas no horário de São Paulo.
+
+| Página | Uso |
+| --- | --- |
+| Visão geral | Indicadores, três gráficos e eventos recentes. Distingue recuperações acumuladas de vagas recuperadas ainda ocupadas. |
+| Agenda | Capacidade futura por estado, filtros de agendamento e cancelamento com confirmação. |
+| Fila de espera | Prioridade, tempo de espera, disponibilidade para antecipação e filtros. |
+| Ofertas | Estados persistidos, prazos, respostas e indicação de prazo vencido em ofertas ainda pendentes. |
+| Histórico operacional | Eventos por tipo e período, com seleção dos detalhes operacionais. |
+| Diagnóstico | Verificação do Streamlit, PostgreSQL e n8n. |
+
+Em **Agenda**, selecione uma consulta futura e confirme o cancelamento. A interface envia o ID ao webhook B1 e lê novamente o estado do PostgreSQL. Se o resultado ficar indeterminado, consulte a agenda com **Atualizar dados** antes de confirmar outra tentativa. As outras páginas consultam dados atuais ao abrir ou atualizar.
+
+Para atualizar somente a imagem do dashboard após mudança de dependência, use:
+
+```powershell
+docker compose up -d --build --no-deps streamlit
+```
+
+Para testar as páginas, os filtros e o tratamento de falhas no notebook:
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -Encoding utf8 -Raw .\tests\test_dashboard.py | docker compose exec -T streamlit python -
+```
+
+O teste padrão usa PostgreSQL em somente leitura e simula as falhas HTTP. A opção `--cancel-appointment ID` após `python -` aciona o webhook publicado e modifica o cenário sintético. Use essa opção somente com autorização explícita e um ID válido da agenda.
 
 ## Validação manual e diagnóstico
 
@@ -103,7 +138,7 @@ Use `docker compose stop` para parar, `docker compose start` para retomar e `doc
    (Invoke-WebRequest -UseBasicParsing http://localhost:5678/healthz).StatusCode
    ```
 
-3. Abra o Streamlit e confirme os três status de sucesso. O diagnóstico consulta `SELECT 1` no PostgreSQL e acessa `/healthz` do n8n pela rede interna. Use **Verificar novamente as conexões** para repetir os testes.
+3. Abra **Diagnóstico** no Streamlit e confirme os três status de sucesso. O diagnóstico consulta `SELECT 1` no PostgreSQL e acessa `/healthz` do n8n pela rede interna. Use **Verificar novamente as conexões** para repetir os testes.
 4. Valide o caminho de rede do n8n até o PostgreSQL com um teste TCP. O resultado esperado é `PostgreSQL acessível via TCP`. A verificação de autenticação e consulta SQL é feita pelo Streamlit no passo anterior.
 
    ```powershell

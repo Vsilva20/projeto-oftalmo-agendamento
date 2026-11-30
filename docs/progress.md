@@ -6,8 +6,8 @@
 | A2 | Banco de dados e motor de elegibilidade | Validada para o MVP, com reset confirmado e roteiro completo de concorrência pendente |
 | B1 | Automação de cancelamento | Concluída, publicada e validada por HTTP e PostgreSQL |
 | B2 | Automação de respostas | Concluída, publicada e validada por HTTP e PostgreSQL |
-| C1 | Dashboard | Pendente |
-| C2 | Simulador do paciente | Pendente |
+| C1 | Dashboard | Concluída e validada no notebook |
+| C2 | Simulador do paciente | Próxima etapa, aguarda autorização |
 | D1 | Machine Learning (opcional) | Pendente |
 | E1 | Integração e demonstração | Pendente |
 
@@ -110,3 +110,24 @@ A `develop` estava limpa em `4e0b9c1` no início. O Docker Engine reportou 29.9.
 - Os [exports da B1](../workflows/cancelamento.json) e [da B2](../workflows/resposta_paciente.json) registram as versões efetivamente testadas. Os limites transacionais aparecem na linha 39 da B1 e nas linhas 107 e 132 da B2.
 - Em 30/11/2026, o desenvolvedor conferiu Overview → Executions no n8n e confirmou que nenhuma execução da B1 ou da B2 estava em `Running` ou `Waiting`. Na captura enviada, todas as execuções visíveis da B1 e da B2 aparecem como `Success`.
 - B1 e B2 estão concluídas para o cenário do MVP. O banco ficou com a demonstração validada e pronta para leitura pela C1, que aguarda autorização.
+
+## C1 — Dashboard administrativo
+
+Validação no notebook em 30/11/2026, na branch `develop`. O dashboard está disponível em `http://localhost:8501`.
+
+- As seis páginas são Visão geral, Agenda, Fila de espera, Ofertas, Histórico operacional e Diagnóstico. A navegação usa `st.navigation`, o tema é claro e os horários são exibidos em `America/Sao_Paulo`. O aviso de dados fictícios aparece em todas as páginas.
+- A visão geral usa `oftalmo.operational_indicators` e uma consulta de agendamentos com horário futuro. Exibe recuperações acumuladas, vagas recuperadas ainda ocupadas, absenteísmo histórico do cenário sintético, consultas futuras, fila ativa, capacidade e ofertas pendentes. Os três gráficos usam os registros do PostgreSQL.
+- As conexões PostgreSQL são de curta duração e operam em modo somente leitura. O cancelamento usa a URL de produção da B1. O cliente HTTP da B2 está disponível para a futura C2. O dashboard distingue uma oferta pendente com prazo vencido sem atualizar o estado do banco.
+- Foram declarados pandas 3.1.1, já presente como dependência transitiva, e Plotly 6.7.0. O notebook executou `docker compose up -d --build --no-deps streamlit` com autorização.
+
+### Testes no notebook
+
+| Verificação | Resultado |
+| --- | --- |
+| Infraestrutura e navegação | Healthchecks HTTP 200 para Streamlit e n8n. Diagnóstico com PostgreSQL conectado. As seis páginas foram abertas no navegador, com inspeção visual da visão geral em 1920 × 1080. |
+| Leituras e interface | `tests/test_dashboard.py` passou com AppTest e PostgreSQL real. Conferiu KPIs, três gráficos, filtros, ordem da fila, estados vazios, horário local, detalhes de eventos e transação de leitura. Um teste adicional conferiu intervalo, ID, procedimento, disponibilidade, estado da fila e a exibição de uma oferta pendente vencida simulada. `pg_stat_activity` mostrou zero sessões ociosas em transação. |
+| Falhas HTTP | Respostas 400, 404, 409, 410, 500, JSON inválido, falha de conexão e timeout foram simulados no teste. O timeout exigiu nova leitura e não repetiu o POST. Os dois webhooks de produção devolveram HTTP 400 para IDs textuais, em verificações sem alteração de dados. |
+| Cancelamento real | Após confirmação no AppTest, a Agenda cancelou o agendamento sintético 4 via B1. O PostgreSQL confirmou a vaga 4 reservada, a oferta 3 pendente para o paciente 102, a entrada correspondente em `offered` e quatro novos eventos. A Agenda mostrou o cancelamento e a Visão geral exibiu 39 consultas futuras, uma vaga reservada e uma oferta pendente. |
+| Correção durante a validação | O primeiro teste detectou um rótulo de entidade aplicado à tabela resumida de atividade. A correção separou os rótulos da visão geral e do histórico. Os testes e a navegação foram repetidos com sucesso. |
+
+A oferta 3 foi mantida no cenário sintético, sem reset. O roteiro completo de concorrência da A2 permanece pendente. A C2 é a próxima etapa e aguarda autorização.

@@ -1,0 +1,17 @@
+[client]
+showErrorDetails = "none"
+
+[theme]
+base = "light"
+primaryColor = "#287DA8"
+backgroundColor = "#F3F6F8"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#12304A"
+borderColor = "#DCE5EC"
+greenColor = "#23846C"
+redColor = "#BE514C"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#E8F0F5"
+secondaryBackgroundColor = "#FFFFFF"
