@@ -3,9 +3,9 @@
 | Etapa | Escopo | Estado |
 | --- | --- | --- |
 | A1 | Infraestrutura | Concluída e validada no notebook |
-| A2 | Banco de dados e motor de elegibilidade | Funcionalmente concluída para o MVP. Encerramento condicionado à confirmação do reset. |
-| B1 | Automação de cancelamento | Próxima etapa, pendente de início |
-| B2 | Automação de respostas | Pendente |
+| A2 | Banco de dados e motor de elegibilidade | Validada para o MVP, com reset confirmado e roteiro completo de concorrência pendente |
+| B1 | Automação de cancelamento | Concluída, publicada e validada por HTTP e PostgreSQL |
+| B2 | Automação de respostas | Concluída, publicada e validada por HTTP e PostgreSQL |
 | C1 | Dashboard | Pendente |
 | C2 | Simulador do paciente | Pendente |
 | D1 | Machine Learning (opcional) | Pendente |
@@ -44,20 +44,18 @@
 | psycopg | 3.3.9 com extra `binary` |
 | requests | 2.34.2 |
 
-As versões acima constam no [README](../README.md) e na configuração do projeto. A versão exata do Docker Compose instalado no notebook segue pendente de confirmação.
+As versões declaradas constam no [README](../README.md) e na configuração do projeto. Durante a validação da B1 e da B2, o notebook informou Docker Compose 5.7.1.
 
-### Verificações específicas pendentes de confirmação
+### Verificação de infraestrutura pendente
 
-- Execução individual de `docker compose config --quiet` e `docker compose config --services`.
-- Conferência das portas publicadas e chamada direta a `http://localhost:5678/healthz` a partir do notebook.
-- Teste da recuperação do diagnóstico após a parada e a retomada do n8n e do PostgreSQL.
+- Teste da recuperação da tela de diagnóstico após a parada e a retomada do n8n e do PostgreSQL. A missão validou a infraestrutura em execução.
 
 ## A2 — Banco de dados e motor de elegibilidade
 
 - Schema operacional `oftalmo` com seis tabelas, restrições de integridade e view de indicadores.
 - Funções transacionais de seleção, cancelamento, oferta, recusa, aceite e expiração. As mudanças de estado e os eventos são gravados na mesma transação.
 - Seed determinístico com 150 pacientes fictícios, 100 vagas e 50 entradas na fila. Reset transacional e roteiro de demonstração com oferta para B e recuperação por C.
-- Testes SQL T01–T16, roteiro de concorrência em duas sessões e contratos do banco e dos webhooks futuros.
+- Testes SQL T01–T16, roteiro de concorrência em duas sessões e contratos do banco e dos webhooks.
 
 ### Verificações realizadas no desktop
 
@@ -70,7 +68,45 @@ As versões acima constam no [README](../README.md) e na configuração do proje
 - Schema `oftalmo` criado com seis tabelas e as funções SQL operacionais. Dados sintéticos validados.
 - Testes funcionais T01–T16 aprovados. Criação de ofertas e reserva de vagas validadas. A rejeição de operações em vagas indisponíveis foi observada.
 
-### Pendências de encerramento
+### Reset e concorrência
 
-- **Reset do cenário.** A confirmação da restauração dos dados sintéticos após o reset é a condição para encerrar formalmente a A2. [Procedimento de reset](../README.md#restaurar-o-cenário-da-a2)
+- **Reset do cenário.** A restauração foi confirmada no notebook durante a validação da B1/B2. [Procedimento de reset](../README.md#restaurar-o-cenário-da-a2)
 - **Concorrência.** Na execução parcial em duas sessões, `pg_catalog.pg_stat_activity` mostrou operações aguardando bloqueios consultivos, incluindo o reset. A validação completa foi adiada e segue sem aprovação. É uma pendência técnica não bloqueante para o MVP. [Roteiro de concorrência](../tests/test_concurrency.md) · [Recuperação de bloqueios](../README.md#recuperar-bloqueios-no-postgresql)
+
+## B1 e B2 — Validação no notebook em 29–30/11/2026
+
+A `develop` estava limpa em `4e0b9c1` no início. O Docker Engine reportou 29.9.3, o Compose 5.7.1, o PostgreSQL 17.12 e o n8n 2.49.8. O Streamlit 1.67.0 executou em Python 3.12.16. `docker compose config --quiet`, `docker compose config --services`, `docker compose ps --all`, `pg_isready` e os healthchecks HTTP do n8n (/healthz e /healthz/readiness) e do Streamlit passaram. PostgreSQL sem porta publicada e n8n/Streamlit em loopback.
+
+### Diagnóstico e correções
+
+- O endpoint B2 devolveu HTTP 404 de rota inexistente. `n8n list:workflow` e `n8n export:workflow` confirmaram que a B2 existia no n8n local apenas como rascunho, com `activeVersionId` nulo. Esse era o impedimento confirmado para chamar a URL de produção. O rascunho e a versão publicada da B1 diferiam no nome do IF. As ramificações, os parâmetros PostgreSQL e as respostas continuavam equivalentes. As duas definições estavam sem dados fixados.
+- Os logs mostraram consultas anteriores esperando `pg_advisory_xact_lock(83201, 2)` perto de um encerramento de conexões. Na inspeção inicial com `pg_stat_activity`, `pg_locks` e `pg_blocking_pids`, não havia transação aberta nem sessão bloqueadora. A B1 original respondeu em 0,38 s, criou a oferta 12 para o paciente 102 e gravou quatro eventos. Não foi possível atribuir o timeout histórico de 30 s a uma sessão específica. O teste controlado depois confirmou que uma transação aberta pode produzir a mesma espera. O PostgreSQL registrou cancelamento da instrução por lock timeout.
+- A B1 original devolveu `invalid_appointment_id` para ID textual e HTTP 422 nativo do n8n para JSON malformado. A B1 e o rascunho B2 retornavam 409 para qualquer erro de negócio. Ambos passaram a receber o corpo como binário, validar o JSON no Code e mapear os erros no Respond to Webhook. As chamadas SQL continuam parametrizadas e qualificadas com `oftalmo`. Os limites locais da chamada são 5 s por bloqueio e 10 s por instrução. Os IFs e a referência PostgreSQL existente foram preservados.
+- Antes de importar, foram exportados os dois rascunhos e a versão publicada da B1 para `/home/node/.n8n/oftalmo-b1-b2-backup-20261129/`, no volume do n8n. As correções foram importadas e publicadas pela CLI nos IDs existentes. Os exports finais foram obtidos com `--published` e comparados com as definições testadas. O conteúdo foi verificado com as referências da credencial, sem exportar valores secretos. Os arquivos locais conferem por SHA-256 com os exports revisados.
+
+### Testes e estado observado
+
+| Verificação | Resultado observado |
+| --- | --- |
+| `tests/test_business_rules.sql` com `psql -X -P pager=off -v ON_ERROR_STOP=1`, `PGOPTIONS` e `ROLLBACK` | T01–T16 passaram no notebook. O teste cobre `cancel_and_reoffer`, `create_slot_offer`, `reject_offer`, `accept_offer` e `expire_offer`. |
+| Execução anterior ao reset | B1 gerou a oferta 12. A B2 publicada recusou a oferta 12, retornou a 13 e aceitou a 13, criando o agendamento 105 para o paciente 103. |
+| Expiração antes do reset | A B1 criou a oferta sintética 14 para a vaga 4. O teste ajustou somente o prazo dessa oferta no PostgreSQL. A B2 respondeu HTTP 410 `offer_expired` e confirmou no banco oferta `expired`, vaga `available`, retorno do candidato à fila e evento de expiração. |
+| Reset autorizado com `reset_demo.sql` e `seed.sql` | `COMMIT` confirmado. Pacientes, vagas, agendamentos, entradas na fila, ofertas e eventos em `150/100/90/50/0/0`. |
+| `tests/test_workflows.ps1` nas URLs de produção após o reset | PASS. IDs textuais, JSON malformado e decisão inválida retornaram 400 `invalid_input`. Registros inexistentes retornaram 404 `appointment_not_found` ou `offer_not_found`. A reexecução com o cenário consumido retornou `FAIL` e código 1 antes de chamar qualquer webhook. |
+| Cancelamento, recusa e aceite após o reset | HTTP 200 `offer_created` com oferta 1, HTTP 200 `rejected` com `next_offer_id=2`, HTTP 200 `accepted` com `appointment_id=101`. |
+| Duplicatas após o reset | HTTP 409 `appointment_not_scheduled` e HTTP 409 `offer_not_pending`. Sem novos registros operacionais. |
+| PostgreSQL após o fluxo | Oferta 1 do paciente 102 em `rejected`; oferta 2 do paciente 103 em `accepted`; vaga 1 em `occupied`; agendamento 1 em `cancelled`; agendamento 101 em `scheduled`, vinculado à oferta 2. O paciente 102 ficou em `waiting` e o 103 em `scheduled`. Prioridades e datas de entrada foram preservadas. Dez eventos, zero ofertas pendentes, 49 pacientes na fila ativa e os dois indicadores de recuperação em 1. |
+| Espera controlada seguida de `ROLLBACK` | Uma sessão SQL de teste adquiriu o lock com prazo limitado e foi observada em `pg_locks`. B1 respondeu HTTP 500 `internal_error` em 5,12 s. Após o encerramento normal, B1 voltou a retornar HTTP 409 para a mesma duplicata, e `pg_locks` não mostrou locks consultivos ou esperas. |
+
+| Workflow publicado | ID | Versão testada |
+| --- | --- | --- |
+| [B1 — Cancelamento e reoferta](../workflows/cancelamento.json) | `W4RC9646IEz6JAY5` | `71b32756-de00-4d62-ae05-8dc0efbfaedf` |
+| [B2 — Resposta do paciente](../workflows/resposta_paciente.json) | `vR1T6GiRTqoCfzmL` | `d129d159-be1a-4185-94e8-e83545346d76` |
+
+### Arquivos e pendências
+
+- [README](../README.md#restaurar-o-cenário-da-a2), linhas 167, 191, 219 e 229, cobre reset, recuperação de bloqueios, teste HTTP e importação. O [contrato HTTP](api_contract.md#mapeamento-http), linha 51, e o [contrato do banco](database_contract.md#transações-e-concorrência), linha 78, descrevem as respostas e os limites transacionais.
+- [Teste PowerShell](../tests/test_workflows.ps1), linhas 22, 73 e 125, executa HTTP, captura a oferta e verifica o resultado SQL. O [roteiro de concorrência A2](../tests/test_concurrency.md), linha 7, passou a usar limites de espera. O roteiro completo segue pendente.
+- Os [exports da B1](../workflows/cancelamento.json) e [da B2](../workflows/resposta_paciente.json) registram as versões efetivamente testadas. Os limites transacionais aparecem na linha 39 da B1 e nas linhas 107 e 132 da B2.
+- Em 30/11/2026, o desenvolvedor conferiu Overview → Executions no n8n e confirmou que nenhuma execução da B1 ou da B2 estava em `Running` ou `Waiting`. Na captura enviada, todas as execuções visíveis da B1 e da B2 aparecem como `Success`.
+- B1 e B2 estão concluídas para o cenário do MVP. O banco ficou com a demonstração validada e pronta para leitura pela C1, que aguarda autorização.

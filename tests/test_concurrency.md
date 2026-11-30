@@ -1,12 +1,14 @@
 # Teste de concorrência em duas sessões
 
-A validação manual foi parcial. Houve espera por bloqueios consultivos, inclusive durante o reset. A execução completa deste roteiro permanece uma pendência técnica não bloqueante para o MVP. Para recuperar sessões bloqueadas, consulte o [procedimento no README](../README.md#recuperar-bloqueios-no-postgresql).
+A validação manual foi parcial. Houve espera por bloqueios consultivos, inclusive durante o reset. O teste controlado da B1 confirmou que uma espera controlada encerra com HTTP 500 em cerca de 5 s e que o endpoint volta a responder após o `ROLLBACK` da sessão bloqueadora. A execução completa deste roteiro segue pendente. Consulte o [procedimento de diagnóstico no README](../README.md#recuperar-bloqueios-no-postgresql).
 
 Use o notebook com PostgreSQL em execução e o cenário inicial da A2 carregado. A vaga `97` já está disponível e seu agendamento de origem `97` está cancelado. Abra dois terminais PowerShell na raiz do repositório e execute o comando abaixo em ambos.
 
 ```powershell
-docker compose exec postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1
+docker compose exec -e 'PGOPTIONS=-c statement_timeout=25000 -c lock_timeout=20000 -c idle_in_transaction_session_timeout=60000' postgres psql -X -P pager=off -U healthtech -d oftalmologia -v ON_ERROR_STOP=1
 ```
+
+Prepare as duas sessões antes de abrir a transação. O limite de espera pelo lock é 20 s. Se a sessão B atingir esse limite antes do `COMMIT` da A, encerre a transação da A com `ROLLBACK` e recomece o caso com o cenário inicial. Ao interromper um teste, execute `ROLLBACK` nas sessões com transações abertas e saia com `\q`.
 
 ## Duas operações na mesma vaga
 

@@ -75,6 +75,8 @@ Após a expiração, uma vaga que ainda esteja no futuro pode voltar a ser ofere
 
 Use as funções para operações de escrita no fluxo e execute-as em transações curtas com o isolamento padrão `READ COMMITTED`. As rotinas compartilham `pg_advisory_xact_lock(83201, 2)` e usam `FOR UPDATE` nas linhas alteradas. O lock é liberado no fim da transação, portanto manter uma transação aberta bloqueia outras operações, inclusive em vagas diferentes. Os índices e chaves estrangeiras protegem as invariantes declarativas. Alterações diretas nas tabelas podem ignorar transições que envolvem várias tabelas e são reservadas ao seed, reset e testes. [Bloqueios explícitos no PostgreSQL 17](https://www.postgresql.org/docs/17/explicit-locking.html)
 
+Os nodes PostgreSQL da B1 e da B2 aplicam `SET LOCAL lock_timeout = '5s'` e `SET LOCAL statement_timeout = '10s'` na mesma transação da chamada parametrizada. No fim da transação esses limites locais são descartados e o lock compartilhado é liberado. O [procedimento de diagnóstico](../README.md#recuperar-bloqueios-no-postgresql) identifica esperas e transações abertas.
+
 ## Indicadores
 
 ```sql

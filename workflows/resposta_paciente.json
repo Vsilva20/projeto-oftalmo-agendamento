@@ -1,0 +1,280 @@
+{
+  "name": "B2 - Processamento de Resposta do Paciente",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "offers/respond",
+        "responseMode": "responseNode",
+        "options": {
+          "binaryData": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6713369e-cde5-4947-8928-282801f79171",
+      "name": "Webhook",
+      "webhookId": "14a00fb4-e83c-4508-bc07-ac834e935fe1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first();\nconst invalid = (message) => [{\n  json: { valid: false, success: false, error_code: \"invalid_input\", message },\n}];\nconst contentType = input.json.headers?.[\"content-type\"]?.split(\";\")[0].trim().toLowerCase();\nif (contentType !== \"application/json\" || !input.binary?.data) {\n  return invalid(\"Envie um corpo application/json.\");\n}\n\nlet body;\ntry {\n  const buffer = await this.helpers.getBinaryDataBuffer(0, \"data\");\n  if (buffer.length > 8192) return invalid(\"Corpo JSON excede 8192 bytes.\");\n  body = JSON.parse(buffer.toString(\"utf8\"));\n} catch {\n  return invalid(\"Corpo JSON malformado.\");\n}\n\nconst id = body?.offer_id;\nif (!Number.isSafeInteger(id) || id <= 0) {\n  return invalid(\"offer_id deve ser um inteiro positivo.\");\n}\nconst response = body.response;\nif (response !== \"accept\" && response !== \"reject\") {\n  return invalid(\"response deve ser accept ou reject.\");\n}\nreturn [{ json: { valid: true, offer_id: id, response } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6e34a844-63e9-417f-a440-97ecc3672b5e",
+      "name": "Validar oferta e resposta"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c22c5ea3-03c2-4374-9897-4329880fa7ec",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "5ee1155d-74de-45e3-a125-5edd3528a931",
+      "name": "Resposta válida?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c766c71f-6335-4359-a2c1-841bdcb300f7",
+              "leftValue": "={{ $json.response }}",
+              "rightValue": "accept",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        704,
+        -224
+      ],
+      "id": "a58faae6-80b3-4c6d-89bb-d123c33d943e",
+      "name": "Paciente aceitou?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '10s';\nSELECT oftalmo.accept_offer($1::bigint) AS result;",
+        "options": {
+          "queryReplacement": "={{ [$json.offer_id] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        928,
+        -320
+      ],
+      "id": "f8b88267-b886-4204-bcf5-0cc7130ba82d",
+      "name": "Aceitar oferta",
+      "credentials": {
+        "postgres": {
+          "id": "myxTOPsCn4akUet4",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '10s';\nSELECT oftalmo.reject_offer($1::bigint) AS result;",
+        "options": {
+          "queryReplacement": "={{ [$json.offer_id] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        928,
+        -128
+      ],
+      "id": "15940367-7a3b-480d-9375-bdc9d6f54003",
+      "name": "Recusar e reoferecer vaga",
+      "credentials": {
+        "postgres": {
+          "id": "myxTOPsCn4akUet4",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.result ?? { success: false, error_code: \"internal_error\" } }}",
+        "options": {
+          "responseCode": "={{ $json.result?.success === true ? 200 : ({ offer_not_found: 404, offer_not_pending: 409, invalid_reservation: 409, patient_unavailable: 409, offer_expired: 410 }[$json.result?.error_code] ?? 500) }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1152,
+        -240
+      ],
+      "id": "745b4bb4-9033-43ea-bee7-9273d589a68a",
+      "name": "Retornar resultado da resposta"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  success: false,\n  error_code: $json.error_code,\n  message: $json.message\n} }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        704,
+        96
+      ],
+      "id": "35bde0f8-f6e7-4e8e-a2eb-2c3860d9c5e2",
+      "name": "Retornar entrada inválida"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validar oferta e resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar oferta e resposta": {
+      "main": [
+        [
+          {
+            "node": "Resposta válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resposta válida?": {
+      "main": [
+        [
+          {
+            "node": "Paciente aceitou?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retornar entrada inválida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paciente aceitou?": {
+      "main": [
+        [
+          {
+            "node": "Aceitar oferta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Recusar e reoferecer vaga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aceitar oferta": {
+      "main": [
+        [
+          {
+            "node": "Retornar resultado da resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recusar e reoferecer vaga": {
+      "main": [
+        [
+          {
+            "node": "Retornar resultado da resposta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d129d159-be1a-4185-94e8-e83545346d76",
+  "activeVersionId": "d129d159-be1a-4185-94e8-e83545346d76",
+  "id": "vR1T6GiRTqoCfzmL"
+}

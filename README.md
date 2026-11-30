@@ -2,13 +2,13 @@
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 
-A etapa A1 foi concluída no notebook. A A2, que implementa a camada operacional e o motor de elegibilidade no PostgreSQL, está funcionalmente concluída para o MVP. Seu encerramento depende da confirmação do reset. B1 é a próxima etapa. Todos os dados usados no projeto serão sintéticos.
+A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 estão publicadas no n8n local e passaram pelo teste HTTP com confirmação no PostgreSQL. A execução completa do roteiro de concorrência da A2 segue pendente. C1 é a próxima etapa e aguarda autorização. O projeto usa dados sintéticos.
 
 ## Stack
 
 | Componente | Versão |
 | --- | --- |
-| Docker Compose | v2, fornecido pelo Docker Desktop |
+| Docker Compose | Plugin do Docker Desktop, 5.7.1 no notebook validado |
 | PostgreSQL | Imagem oficial [`postgres:17.12`](https://hub.docker.com/_/postgres/tags?name=17.12) |
 | n8n self-hosted | Imagem oficial estável [`n8nio/n8n:2.49.8-debian`](https://hub.docker.com/layers/n8nio/n8n/2.49.8-debian/images/sha256-14aad5fd1a79683b4a650a80bb26fca4f99411a0feb4b0029d6fe3629fb9207f), com SQLite interno |
 | Python | Imagem oficial [`python:3.12.16-slim`](https://hub.docker.com/_/python/tags?name=3.12.16-slim) |
@@ -17,7 +17,7 @@ A etapa A1 foi concluída no notebook. A A2, que implementa a camada operacional
 ## Pré-requisitos
 
 - Desktop de desenvolvimento com Git, PowerShell e editor de código. As verificações locais são estáticas.
-- Notebook Windows com WSL2, Docker Desktop em execução no modo de containers Linux e Docker Compose v2. Verifique com `docker compose version`.
+- Notebook Windows com WSL2, Docker Desktop em execução no modo de containers Linux e o plugin Docker Compose. Verifique com `docker compose version`.
 - Acesso à internet no notebook para baixar as imagens e instalar as dependências no primeiro build. A execução da demonstração usa os serviços locais.
 
 ## Estrutura
@@ -37,7 +37,7 @@ A etapa A1 foi concluída no notebook. A A2, que implementa a camada operacional
 │   ├── .dockerignore
 │   ├── requirements.txt
 │   └── app.py
-├── tests/               # regras de negócio e roteiro de concorrência
+├── tests/               # regras SQL, webhooks HTTP e roteiro de concorrência
 └── docs/
     ├── architecture.md
     ├── api_contract.md
@@ -166,41 +166,91 @@ O agendamento `1` deve continuar `cancelled`, com um novo agendamento `scheduled
 
 ### Restaurar o cenário da A2
 
-O reset substitui os dados operacionais do schema `oftalmo` pelos dados sintéticos iniciais. O `psql` usa `\ir seed.sql` para ler o seed na mesma pasta do script de reset. Os dois arquivos devem estar em `/tmp/oftalmo-a2` no container, conforme os comandos de cópia acima.
+O reset substitui os dados operacionais do schema `oftalmo` pelos dados sintéticos iniciais. Execute-o após autorização e com os webhooks sem chamadas em andamento. O `psql` usa `\ir seed.sql` para ler o seed na mesma pasta do script de reset. Os dois arquivos devem estar em `/tmp/oftalmo-a2` no container, conforme os comandos de cópia acima.
 
 ```powershell
-docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -f /tmp/oftalmo-a2/reset_demo.sql
+docker compose exec -T -e 'PGOPTIONS=-c statement_timeout=12000 -c lock_timeout=5000' postgres psql -X -P pager=off -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -f /tmp/oftalmo-a2/reset_demo.sql
 ```
 
-Para confirmar o reset, verifique se o script terminou com sucesso e consulte os indicadores.
+Para confirmar o reset, consulte as contagens e os indicadores. Em ordem, as tabelas devem ter 150 pacientes, 100 vagas, 90 agendamentos, 50 entradas na fila, zero ofertas e zero eventos.
 
 ```powershell
-docker compose exec -T postgres psql -X -U healthtech -d oftalmologia -v ON_ERROR_STOP=1 -c 'SELECT * FROM oftalmo.operational_indicators;'
+@'
+SELECT (SELECT count(*) FROM oftalmo.patients) AS patients,
+       (SELECT count(*) FROM oftalmo.appointment_slots) AS appointment_slots,
+       (SELECT count(*) FROM oftalmo.appointments) AS appointments,
+       (SELECT count(*) FROM oftalmo.waiting_list) AS waiting_list,
+       (SELECT count(*) FROM oftalmo.slot_offers) AS slot_offers,
+       (SELECT count(*) FROM oftalmo.events) AS events;
+SELECT * FROM oftalmo.operational_indicators;
+'@ | docker compose exec -T -e 'PGOPTIONS=-c statement_timeout=6000 -c lock_timeout=2500' postgres psql -X -P pager=off -U healthtech -d oftalmologia -v ON_ERROR_STOP=1
 ```
 
 O cenário restaurado deve apresentar 40 consultas agendadas, 35 realizadas, 10 com `no_show`, 5 canceladas, 15 vagas futuras disponíveis e 50 pacientes na fila ativa. Os contadores de reservas, ofertas e recuperações devem voltar a zero.
 
 ### Recuperar bloqueios no PostgreSQL
 
-Se o reset ou outra operação ficar aguardando, use uma segunda sessão `psql` no notebook para identificar as sessões bloqueadas e os PIDs que as bloqueiam. Os objetos de diagnóstico pertencem ao schema do sistema `pg_catalog`.
+Se um webhook ou o reset ficar aguardando, abra um PowerShell na raiz do repositório e execute o diagnóstico em uma sessão não interativa com prazo limitado. Procure `idle in transaction`, a idade da transação, os PIDs bloqueadores e os locks consultivos concedidos ou em espera.
 
-```sql
-SELECT pid, wait_event, pg_catalog.pg_blocking_pids(pid) AS pids_bloqueadores
-FROM pg_catalog.pg_stat_activity
-WHERE datname = pg_catalog.current_database() AND wait_event_type = 'Lock'
-ORDER BY pid;
+```powershell
+@'
+SELECT pid, application_name, state, clock_timestamp() - xact_start AS transaction_age,
+       wait_event_type, wait_event, pg_blocking_pids(pid) AS blockers
+FROM pg_stat_activity
+WHERE datname = current_database() AND pid <> pg_backend_pid()
+ORDER BY xact_start NULLS LAST;
+
+SELECT pid, classid, objid, objsubid, mode, granted, waitstart
+FROM pg_locks
+WHERE locktype = 'advisory' AND classid = 83201 AND objid = 2 AND objsubid = 2;
+'@ | docker compose exec -T -e 'PGOPTIONS=-c statement_timeout=6000' postgres psql -X -P pager=off -U healthtech -d oftalmologia -v ON_ERROR_STOP=1
 ```
 
-Na sessão que detém o bloqueio, encerre a transação de teste com `ROLLBACK;` se ainda tiver acesso a ela. Se o bloqueio persistir e for necessário interromper temporariamente o acesso ao banco local, reinicie apenas o serviço `postgres`.
+O lock `(83201, 2)` é adquirido antes das alterações e liberado no `COMMIT`, no `ROLLBACK` ou ao encerrar a conexão. Se a sessão bloqueadora for uma transação de teste sob seu controle, finalize-a com `ROLLBACK`. Caso contrário, identifique o impacto e obtenha autorização antes de encerrar a sessão ou reiniciar qualquer serviço. Se um restart do PostgreSQL for autorizado e necessário, aguarde o healthcheck e consulte os locks novamente antes de reexecutar a operação.
 
 ```powershell
 docker compose restart postgres
 docker compose ps postgres
+docker compose exec -T postgres pg_isready -t 3 -h 127.0.0.1 -U healthtech -d oftalmologia
 ```
 
-O restart encerra as conexões, reverte transações ainda não confirmadas e libera seus bloqueios. O volume `postgres_data` conserva os dados confirmados. Aguarde o estado `healthy`, reconecte o `psql` e execute novamente o reset se for a operação que ficou interrompida. Confirme o resultado pelos indicadores acima. [Docker Compose restart](https://docs.docker.com/reference/cli/docker/compose/restart/) · [Bloqueios explícitos no PostgreSQL 17](https://www.postgresql.org/docs/17/explicit-locking.html)
+Após um timeout do cliente, confira o estado no banco ou no histórico do n8n antes de repetir a chamada. Os webhooks limitam a espera por locks a 5 s e a execução da instrução SQL a 10 s. Durante o teste controlado, o webhook devolveu HTTP 500 com `internal_error` em 5,12 s e voltou a responder HTTP 409 ao cancelamento duplicado após o `ROLLBACK` da sessão de teste. [Bloqueios explícitos no PostgreSQL 17](https://www.postgresql.org/docs/17/explicit-locking.html)
 
-Consulte o [contrato do banco](docs/database_contract.md) para estados, funções, indicadores e expiração de ofertas, e o [contrato dos webhooks](docs/api_contract.md) para as próximas automações.
+### Validar B1 e B2 pelas URLs de produção
+
+Com a A2 aplicada, os workflows publicados e o cenário inicial carregado, rode o script na raiz do repositório.
+
+```powershell
+.\tests\test_workflows.ps1
+```
+
+O teste usa o agendamento `1` e captura os IDs devolvidos pelo n8n. Confere entradas inválidas, registros inexistentes, cancelamento, recusa, aceite e duplicatas. Em cada transição consulta o PostgreSQL para validar a vaga, os candidatos, a fila, os eventos e os indicadores. O script para na primeira falha, usa timeouts e deixa a vaga recuperada no banco. Para repetir, restaure explicitamente [o cenário da A2](#restaurar-o-cenário-da-a2). Consulte o [contrato HTTP](docs/api_contract.md).
+
+### Importar e publicar B1 e B2
+
+Em uma instância nova com a A2 aplicada, importe [cancelamento.json](workflows/cancelamento.json) e [resposta_paciente.json](workflows/resposta_paciente.json) pelo editor do n8n ou pela CLI oficial. Se a instância já tiver esses webhooks, faça backup dos rascunhos e das versões publicadas e mantenha o ID registrado para cada caminho. A importação pela CLI com o mesmo ID atualiza o workflow existente e o deixa despublicado até o comando de publicação.
+
+No notebook validado, os IDs da B1 e da B2 são `W4RC9646IEz6JAY5` e `vR1T6GiRTqoCfzmL`. Para importar por CLI em uma instalação onde esses IDs são os corretos, execute o bloco abaixo na raiz do repositório.
+
+```powershell
+docker compose cp ./workflows/cancelamento.json n8n:/tmp/oftalmo-cancelamento.json
+docker compose cp ./workflows/resposta_paciente.json n8n:/tmp/oftalmo-resposta-paciente.json
+docker compose exec -T n8n n8n import:workflow --input=/tmp/oftalmo-cancelamento.json
+docker compose exec -T n8n n8n import:workflow --input=/tmp/oftalmo-resposta-paciente.json
+```
+
+Antes de publicar, confirme em cada node Postgres que a credencial local existente aponta para `postgres:5432`, banco `oftalmologia`, usuário `healthtech`. Os JSONs carregam apenas a referência à credencial. Se o ID da credencial for diferente na instância de destino, selecione a credencial já configurada no editor. Publique pelo editor ou rode os comandos abaixo com os IDs da instância de destino. Aguarde a aplicação pelo n8n e confira as URLs de produção.
+
+```powershell
+docker compose exec -T n8n n8n publish:workflow --id=W4RC9646IEz6JAY5
+docker compose exec -T n8n n8n publish:workflow --id=vR1T6GiRTqoCfzmL
+docker compose exec -T n8n n8n export:workflow --id=W4RC9646IEz6JAY5 --published --output=/tmp/oftalmo-b1-publicado.json
+docker compose exec -T n8n n8n export:workflow --id=vR1T6GiRTqoCfzmL --published --output=/tmp/oftalmo-b2-publicado.json
+```
+
+Os backups do notebook foram guardados no volume do n8n em `/home/node/.n8n/oftalmo-b1-b2-backup-20261129/`. [CLI oficial do n8n](https://docs.n8n.io/hosting/cli-commands/)
+
+Consulte o [contrato do banco](docs/database_contract.md) para estados, funções, indicadores e expiração de ofertas.
 
 ## Colaboração Git
 

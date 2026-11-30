@@ -6,10 +6,12 @@
         "httpMethod": "POST",
         "path": "appointments/cancel",
         "responseMode": "responseNode",
-        "options": {}
+        "options": {
+          "binaryData": true
+        }
       },
       "type": "n8n-nodes-base.webhook",
-      "typeVersion": 2.2,
+      "typeVersion": 1,
       "position": [
         0,
         0
@@ -20,7 +22,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body ?? {};\n\nconst appointmentId = body.appointment_id;\n\nconst valid =\n  typeof appointmentId === \"number\" &&\n  Number.isSafeInteger(appointmentId) &&\n  appointmentId > 0;\n\nif (!valid) {\n  return [{\n    json: {\n      valid: false,\n      success: false,\n      error_code: \"invalid_appointment_id\",\n      message: \"appointment_id deve ser um inteiro positivo.\"\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    valid: true,\n    appointment_id: appointmentId\n  }\n}];"
+        "jsCode": "const input = $input.first();\nconst invalid = (message) => [{\n  json: { valid: false, success: false, error_code: \"invalid_input\", message },\n}];\nconst contentType = input.json.headers?.[\"content-type\"]?.split(\";\")[0].trim().toLowerCase();\nif (contentType !== \"application/json\" || !input.binary?.data) {\n  return invalid(\"Envie um corpo application/json.\");\n}\n\nlet body;\ntry {\n  const buffer = await this.helpers.getBinaryDataBuffer(0, \"data\");\n  if (buffer.length > 8192) return invalid(\"Corpo JSON excede 8192 bytes.\");\n  body = JSON.parse(buffer.toString(\"utf8\"));\n} catch {\n  return invalid(\"Corpo JSON malformado.\");\n}\n\nconst id = body?.appointment_id;\nif (!Number.isSafeInteger(id) || id <= 0) {\n  return invalid(\"appointment_id deve ser um inteiro positivo.\");\n}\nreturn [{ json: { valid: true, appointment_id: id } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -30,6 +32,65 @@
       ],
       "id": "abf1f3cc-1c2d-4507-b000-add0b0f2b449",
       "name": "Validar agendamento"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '10s';\nSELECT oftalmo.cancel_and_reoffer($1::bigint) AS result;",
+        "options": {
+          "queryReplacement": "={{ [$json.appointment_id] }}",
+          "queryBatching": "independently"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        720,
+        -80
+      ],
+      "id": "71f787cf-80d1-4274-979b-5bd43250612b",
+      "name": "Cancelar e oferecer vaga",
+      "credentials": {
+        "postgres": {
+          "id": "myxTOPsCn4akUet4",
+          "name": "Postgres account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  success: false,\n  error_code: $json.error_code,\n  message: $json.message\n} }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        720,
+        112
+      ],
+      "id": "df148a54-9c25-4b1b-86f0-3b3b9241d302",
+      "name": "Retornar entrada inválida"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.result ?? { success: false, error_code: \"internal_error\" } }}",
+        "options": {
+          "responseCode": "={{ $json.result?.success === true ? 200 : ({ appointment_not_found: 404, appointment_not_scheduled: 409, slot_not_occupied: 409, slot_in_past: 409 }[$json.result?.error_code] ?? 500) }}"
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        944,
+        -80
+      ],
+      "id": "0f00e890-9123-4ab8-b3e7-e682b8b13919",
+      "name": "Retornar resultado da operação"
     },
     {
       "parameters": {
@@ -63,64 +124,7 @@
         0
       ],
       "id": "6493fa99-2334-42d9-9a19-c0c6ca7e3bfe",
-      "name": "If"
-    },
-    {
-      "parameters": {
-        "operation": "executeQuery",
-        "query": "SELECT oftalmo.cancel_and_reoffer($1::bigint) AS result;",
-        "options": {
-          "queryReplacement": "={{ [$json.appointment_id] }}"
-        }
-      },
-      "type": "n8n-nodes-base.postgres",
-      "typeVersion": 2.8,
-      "position": [
-        720,
-        -80
-      ],
-      "id": "71f787cf-80d1-4274-979b-5bd43250612b",
-      "name": "Cancelar e oferecer vaga",
-      "credentials": {
-        "postgres": {
-          "id": "myxTOPsCn4akUet4",
-          "name": "Postgres account"
-        }
-      }
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ {\n  success: false,\n  error_code: $json.error_code,\n  message: $json.message\n} }}",
-        "options": {
-          "responseCode": 400
-        }
-      },
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.5,
-      "position": [
-        720,
-        112
-      ],
-      "id": "df148a54-9c25-4b1b-86f0-3b3b9241d302",
-      "name": "Retornar entrada inválida"
-    },
-    {
-      "parameters": {
-        "respondWith": "json",
-        "responseBody": "={{ $json.result }}",
-        "options": {
-          "responseCode": "={{ $json.result.success === true ? 200 : 409 }}"
-        }
-      },
-      "type": "n8n-nodes-base.respondToWebhook",
-      "typeVersion": 1.5,
-      "position": [
-        944,
-        -80
-      ],
-      "id": "0f00e890-9123-4ab8-b3e7-e682b8b13919",
-      "name": "Retornar resultado da operação"
+      "name": "Agendamento válido?"
     }
   ],
   "pinData": {},
@@ -140,25 +144,7 @@
       "main": [
         [
           {
-            "node": "If",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "If": {
-      "main": [
-        [
-          {
-            "node": "Cancelar e oferecer vaga",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Retornar entrada inválida",
+            "node": "Agendamento válido?",
             "type": "main",
             "index": 0
           }
@@ -175,6 +161,24 @@
           }
         ]
       ]
+    },
+    "Agendamento válido?": {
+      "main": [
+        [
+          {
+            "node": "Cancelar e oferecer vaga",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retornar entrada inválida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": true,
@@ -182,12 +186,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "d08891b7-abdb-4ed0-8113-f4df452265d8",
-  "meta": {
-    "templateCredsSetupCompleted": true,
-    "instanceId": "8551e913d398a13453c5f1cd51760aa72af3e8fcccf9738f9a1ea9b599fe3d89"
-  },
-  "nodeGroups": [],
-  "id": "W4RC9646IEz6JAY5",
-  "tags": []
+  "versionId": "71b32756-de00-4d62-ae05-8dc0efbfaedf",
+  "activeVersionId": "71b32756-de00-4d62-ae05-8dc0efbfaedf",
+  "id": "W4RC9646IEz6JAY5"
 }
