@@ -6,7 +6,7 @@ O ambiente A1 é executado no notebook por Docker Compose. Os três serviços co
 | --- | --- | --- |
 | PostgreSQL | Fonte de verdade dos dados operacionais. O schema `oftalmo` contém pacientes sintéticos, filas, vagas, agendamentos, ofertas e eventos. | `postgres_data` em `/var/lib/postgresql/data` |
 | n8n | Orquestrador das operações de escrita. Pode acessar o banco pela rede do Compose quando um workflow configurar a credencial PostgreSQL. | `n8n_data` em `/home/node/.n8n` |
-| Streamlit | Dashboard administrativo da C1. Lê o PostgreSQL e solicita cancelamentos via webhook B1. | Código local montado em `/app`, em modo somente leitura no container |
+| Streamlit | Dashboard administrativo da C1. Lê o PostgreSQL e solicita cancelamentos via B1 e respostas simuladas de ofertas via B2. | Código local montado em `/app`, em modo somente leitura no container |
 
 O SQLite interno do n8n armazena workflows, configurações e credenciais do orquestrador. Dados operacionais de saúde serão armazenados exclusivamente no PostgreSQL. O n8n usa a variável `N8N_ENCRYPTION_KEY` para criptografar as suas credenciais.
 
@@ -19,6 +19,7 @@ O SQLite interno do n8n armazena workflows, configurações e credenciais do orq
 | Streamlit | `postgres:5432` | Consultas de leitura do dashboard e `SELECT 1` no diagnóstico |
 | Streamlit | `http://n8n:5678/healthz` | Verificação de comunicação HTTP |
 | Streamlit | `http://n8n:5678/webhook/appointments/cancel` | Cancelamento confirmado na agenda |
+| Streamlit | `http://n8n:5678/webhook/offers/respond` | Aceite ou recusa no simulador local |
 | n8n | `postgres:5432` | Funções de escrita da B1 e da B2 |
 
 O Compose publica apenas as portas do n8n e do Streamlit em `127.0.0.1`. O PostgreSQL fica acessível aos containers pela rede do projeto. O Streamlit aguarda o PostgreSQL responder ao `pg_isready` antes de iniciar. As verificações na página usam timeouts e exibem mensagens controladas em caso de falha.
@@ -33,6 +34,10 @@ O n8n consome os retornos JSONB das funções da B1 e da B2. O Streamlit usa a v
 
 ## Dashboard administrativo
 
-`app.py` registra seis páginas com a navegação nativa do Streamlit. `views.py` usa `components.py` para rótulos, filtros e horários locais. `database.py` abre conexões de curta duração em modo somente leitura, com timeout e schema qualificado. `services.py` concentra o cliente HTTP de produção e o diagnóstico. O cliente da B2 fica disponível para a C2.
+`app.py` registra seis páginas administrativas e o simulador com a navegação nativa do Streamlit. `views.py` usa `components.py` para rótulos, filtros e horários locais. `database.py` abre conexões de curta duração em modo somente leitura, com timeout e schema qualificado. `services.py` concentra o cliente HTTP de produção e o diagnóstico. O simulador usa o cliente da B2.
 
 As páginas consultam o estado do banco em cada carregamento e rerun. Após um cancelamento, o Streamlit refaz as consultas. Se a requisição falhar sem confirmar o resultado, o Streamlit verifica o status no PostgreSQL e exige uma atualização antes de permitir nova tentativa.
+
+## Simulação de atendimento
+
+`simulator.py` reconstrói a conversa com as ofertas e o agendamento vinculado ao paciente selecionado. O cliente B2 valida a resposta e a página relê as tabelas operacionais antes de exibir a confirmação. A conversa é uma visualização local do PostgreSQL. A reoferta e a gravação de respostas continuam a cargo da B2 e das funções do banco.

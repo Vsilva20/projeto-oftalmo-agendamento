@@ -1,0 +1,249 @@
+.st-key-simulator_controls .sim-patient {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding-top: .75rem;
+    border-top: 1px solid #dce5ec;
+}
+.st-key-simulator_controls .sim-patient-avatar {
+    flex: 0 0 2.25rem;
+    display: grid;
+    place-items: center;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: #e5f0f5;
+    color: #12304a;
+    font-size: .75rem;
+    font-weight: 700;
+}
+.st-key-simulator_controls .sim-patient div > span {
+    display: block;
+    color: #536a7c;
+    font-size: .78rem;
+}
+.st-key-simulator_controls .sim-patient-count {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: .5rem;
+    margin-top: .65rem;
+    color: #536a7c;
+    font-size: .78rem;
+}
+.st-key-simulator_controls .sim-patient-count strong {
+    color: #12304a;
+    font-size: 1.05rem;
+}
+
+.st-key-simulator_chat {
+    --sim-ink: #111b21;
+    --sim-muted: #4f646e;
+    --sim-green: #075e54;
+    --sim-border: #dce3de;
+    --sim-outgoing: #d9fdd3;
+    --sim-bubble-width: min(81%, 38rem);
+    overflow: hidden;
+    border: 1px solid var(--sim-border);
+    border-radius: 1rem;
+    color: var(--sim-ink);
+    box-shadow: 0 9px 24px #12304a0d;
+}
+.st-key-simulator_chat .sim-chat-header {
+    display: flex;
+    min-height: 4.3rem;
+    align-items: center;
+    gap: .8rem;
+    padding: .65rem clamp(.9rem, 2vw, 1.35rem);
+    background: var(--sim-green);
+    color: #fff;
+}
+.st-key-simulator_chat .sim-chat-logo {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2.45rem;
+    height: 2.45rem;
+    border-radius: 50%;
+    background: #d8efe8;
+    color: var(--sim-green);
+    font-size: 1.15rem;
+}
+.st-key-simulator_chat .sim-chat-identity {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    line-height: 1.3;
+}
+.st-key-simulator_chat .sim-chat-identity span {
+    color: #d8efe8;
+    font-size: .78rem;
+}
+.st-key-simulator_chat .sim-chat-tag {
+    border: 1px solid #9dc5bc;
+    border-radius: .45rem;
+    padding: .18rem .5rem;
+    color: #ecf9f6;
+    font-size: .72rem;
+}
+.st-key-simulator_transcript {
+    padding: .85rem clamp(.9rem, 2.5vw, 2.2rem) 1rem;
+    max-height: 59vh;
+    background-color: #efeae2;
+    background-image:
+        radial-gradient(circle at 7px 7px, #327b6c14 0 1px, transparent 1.5px),
+        radial-gradient(circle at 27px 23px, transparent 0 4px, #327b6c15 4.5px 5px, transparent 5.5px);
+    background-size: 42px 36px;
+}
+.st-key-simulator_chat .sim-day {
+    display: flex;
+    justify-content: center;
+    margin: .1rem 0 .65rem;
+}
+.st-key-simulator_chat .sim-day time,
+.st-key-simulator_chat .sim-empty p,
+.st-key-simulator_chat .sim-summary-note {
+    width: fit-content;
+    max-width: 100%;
+    border-radius: .55rem;
+    padding: .26rem .65rem;
+    background: #ffffffdc;
+    color: var(--sim-muted);
+    font-size: .78rem;
+    text-align: center;
+}
+.st-key-simulator_chat .sim-empty {
+    display: grid;
+    min-height: min(28rem, 50vh);
+    place-items: center;
+}
+.st-key-simulator_chat .sim-empty p,
+.st-key-simulator_chat .sim-summary-note {
+    margin: .2rem auto;
+}
+.st-key-simulator_chat .sim-bubble {
+    position: relative;
+    box-sizing: border-box;
+    max-width: var(--sim-bubble-width);
+    width: fit-content;
+    padding: .65rem .85rem .35rem;
+    border-radius: .75rem;
+    background: #fff;
+    color: var(--sim-ink);
+    box-shadow: 0 1px 2px #13372a24;
+    line-height: 1.36;
+    font-size: .91rem;
+    overflow-wrap: anywhere;
+}
+.st-key-simulator_chat .sim-received {
+    margin-right: auto;
+    border-top-left-radius: .25rem;
+}
+.st-key-simulator_chat .sim-sent {
+    margin-left: auto;
+    border-top-right-radius: .25rem;
+    background: var(--sim-outgoing);
+}
+.st-key-simulator_chat .sim-bubble + .sim-bubble {
+    margin-top: .48rem;
+}
+.st-key-simulator_chat .sim-received::before,
+.st-key-simulator_chat .sim-sent::after {
+    position: absolute;
+    top: 0;
+    width: 0;
+    height: 0;
+    border-bottom: .45rem solid transparent;
+    content: "";
+}
+.st-key-simulator_chat .sim-received::before {
+    left: -.29rem;
+    border-right: .37rem solid #fff;
+}
+.st-key-simulator_chat .sim-sent::after {
+    right: -.29rem;
+    border-left: .37rem solid var(--sim-outgoing);
+}
+.st-key-simulator_chat .sim-bubble p {
+    margin: 0 0 .34rem;
+}
+.st-key-simulator_chat .sim-offer-meta {
+    margin-bottom: .36rem;
+    color: var(--sim-green);
+    font-size: .74rem;
+    font-weight: 650;
+}
+.st-key-simulator_chat .sim-appointment {
+    display: grid;
+    gap: .16rem;
+    margin: .52rem 0;
+    padding: .42rem .58rem;
+    border-left: .19rem solid #008c69;
+    border-radius: .27rem;
+    background: #f0f7f4;
+}
+.st-key-simulator_chat .sim-appointment span,
+.st-key-simulator_chat .sim-validity {
+    color: var(--sim-muted);
+    font-size: .79rem;
+}
+.st-key-simulator_chat .sim-message-time {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: .3rem;
+    color: var(--sim-muted);
+    font-size: .72rem;
+    white-space: nowrap;
+}
+.st-key-simulator_chat .sim-recorded,
+.st-key-simulator_chat .sim-success {
+    color: var(--sim-green);
+}
+.st-key-simulator_chat [class*="st-key-simulator_reply_"] {
+    width: var(--sim-bubble-width);
+    max-width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--sim-border);
+    border-radius: .62rem;
+    background: #fff;
+    box-shadow: 0 1px 2px #13372a14;
+}
+.st-key-simulator_chat [class*="st-key-simulator_reply_"] button {
+    min-height: 2.1rem;
+    padding: .26rem .6rem;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    color: var(--sim-green);
+    font-size: .83rem;
+    font-weight: 650;
+}
+.st-key-simulator_chat [class*="st-key-simulator_reply_"] button:hover {
+    background: #e9f5f0;
+    color: var(--sim-green);
+}
+.st-key-simulator_chat [class*="st-key-simulator_reply_"] button:focus-visible {
+    outline: 2px solid #008c69;
+    outline-offset: -3px;
+}
+.st-key-simulator_chat [class*="st-key-simulator_reply_"] button:last-child {
+    box-shadow: inset 0 -1px #e8efeb;
+}
+.st-key-simulator_chat .sim-chat-footer {
+    padding: .65rem clamp(.9rem, 2vw, 1.35rem);
+    border-top: 1px solid var(--sim-border);
+    background: #f0f2f5;
+}
+.st-key-simulator_chat .sim-chat-footer span {
+    display: block;
+    padding: .43rem .75rem;
+    border: 1px solid var(--sim-border);
+    border-radius: .6rem;
+    background: #fff;
+    color: var(--sim-muted);
+    font-size: .8rem;
+}
+@media (max-width: 720px) {
+    .st-key-simulator_chat { --sim-bubble-width: 94%; }
+    .st-key-simulator_chat .sim-chat-header { flex-wrap: wrap; }
+    .st-key-simulator_transcript { max-height: 54vh; }
+}

@@ -8,3 +8,5 @@
 !views.py
 !.streamlit/
 !.streamlit/config.toml
+!simulator.py
+!simulator.css

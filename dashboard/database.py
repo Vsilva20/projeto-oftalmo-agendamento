@@ -120,3 +120,29 @@ def events(limit=None):
         ORDER BY created_at DESC, id DESC
         LIMIT %s
     """, (limit,))
+
+
+def simulation_patients():
+    return read_frame("""
+        SELECT p.id, p.name, p.age_group, count(o.id) AS awaiting_response
+        FROM oftalmo.patients p
+        LEFT JOIN oftalmo.slot_offers o ON o.patient_id = p.id
+            AND o.status = 'pending' AND o.expires_at > statement_timestamp()
+        GROUP BY p.id
+        ORDER BY awaiting_response DESC, p.id
+    """)
+
+
+def patient_offers(patient_id):
+    return read_frame("""
+        SELECT o.id, o.slot_id, o.patient_id, w.id AS waiting_list_id,
+               s.specialty, s.procedure, s.scheduled_at, o.sent_at, o.expires_at,
+               o.responded_at, o.status, a.id::text AS appointment_id, a.status AS appointment_status,
+               (o.status = 'pending' AND o.expires_at > statement_timestamp()) AS actionable
+        FROM oftalmo.slot_offers o
+        JOIN oftalmo.appointment_slots s ON s.id = o.slot_id
+        JOIN oftalmo.waiting_list w ON w.id = o.waiting_list_id AND w.patient_id = o.patient_id
+        LEFT JOIN oftalmo.appointments a ON a.source_offer_id = o.id
+        WHERE o.patient_id = %s
+        ORDER BY o.sent_at, o.id
+    """, (patient_id,))

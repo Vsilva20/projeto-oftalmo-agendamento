@@ -2,7 +2,7 @@
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 
-A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 estão publicadas no n8n local e passaram pelo teste HTTP com confirmação no PostgreSQL. A execução completa do roteiro de concorrência da A2 segue pendente. A C1 foi validada no notebook com seis páginas e cancelamento via B1. C2 é a próxima etapa. O projeto usa dados sintéticos.
+A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 estão publicadas no n8n local e passaram pelo teste HTTP com confirmação no PostgreSQL. A execução completa do roteiro de concorrência da A2 segue pendente. A C1 foi validada no notebook com seis páginas e cancelamento via B1. A C2 foi validada no notebook com recusa, reoferta e aceite pelo simulador. A E1 é a próxima etapa obrigatória. O projeto usa dados sintéticos.
 
 ## Stack
 
@@ -37,7 +37,8 @@ A1 e A2 foram validadas no notebook, incluindo o reset do cenário. B1 e B2 est�
 │   ├── .dockerignore
 │   ├── requirements.txt
 │   ├── app.py           # navegação
-│   ├── views.py         # seis páginas
+│   ├── views.py         # seis páginas administrativas
+│   ├── simulator.py     # conversa simulada do paciente
 │   ├── components.py   # filtros e apresentação
 │   ├── database.py     # leituras do PostgreSQL
 │   ├── services.py     # cliente HTTP do n8n
@@ -101,7 +102,7 @@ Use `docker compose stop` para parar, `docker compose start` para retomar e `doc
 
 ## Dashboard da C1
 
-Abra [http://localhost:8501](http://localhost:8501). A barra lateral oferece **Atualizar dados** e seis páginas. As datas são apresentadas no horário de São Paulo.
+Abra [http://localhost:8501](http://localhost:8501). A barra lateral oferece **Atualizar dados**, seis páginas de gestão e o simulador da C2. As datas são apresentadas no horário de São Paulo.
 
 | Página | Uso |
 | --- | --- |
@@ -128,6 +129,31 @@ Get-Content -Encoding utf8 -Raw .\tests\test_dashboard.py | docker compose exec 
 ```
 
 O teste padrão usa PostgreSQL em somente leitura e simula as falhas HTTP. A opção `--cancel-appointment ID` após `python -` aciona o webhook publicado e modifica o cenário sintético. Use essa opção somente com autorização explícita e um ID válido da agenda.
+
+## Simulador do paciente da C2
+
+No painel local, abra **Atendimento simulado → Simulador do paciente**. Use o seletor para buscar um paciente fictício por nome ou ID. Pacientes com ofertas válidas aparecem primeiro. Na conversa, confira o procedimento, o horário da consulta e o prazo da oferta antes de usar **Aceitar consulta** ou **Recusar oferta**. A página relê o banco após a resposta. Use **Atualizar mensagens** para conferir o estado atual, inclusive após timeout.
+
+A conversa é uma representação dos registros do PostgreSQL, sem envio de mensagens externas. Ações aparecem somente enquanto a oferta está pendente e dentro do prazo. Uma oferta ainda pendente com prazo vencido e uma oferta com expiração registrada aparecem com textos distintos. O ID de uma eventual reoferta aparece no controle da simulação, fora da conversa anterior.
+
+### Demonstrar a recusa e o aceite
+
+1. Confira se o agendamento 1 está agendado e a vaga 1 ainda faz parte do cenário inicial. Use o [procedimento de reset](#restaurar-o-cenário-da-a2) somente com autorização, se precisar reproduzir esse cenário.
+2. Na **Agenda**, cancele o agendamento 1 e anote o ID da oferta exibida. No cenário inicial, a oferta vai para o paciente fictício 102.
+3. No **Simulador do paciente**, selecione 102 e recuse a oferta. Anote o ID da reoferta exibido no controle da simulação. No cenário inicial, a B2 escolhe o paciente 103.
+4. Troque pelo paciente que recebeu a reoferta e aceite. Confira a confirmação e o ID do novo agendamento.
+5. Em **Visão geral**, **Agenda**, **Fila de espera** e **Histórico operacional**, confirme a recuperação da vaga, o novo agendamento, a situação da fila e os eventos.
+
+Os IDs de ofertas e agendamentos são gerados no banco. Em um cenário já usado, consulte os estados atuais e siga a seleção feita pelo backend. A validação da C2 usou a vaga 4 e a reoferta foi para o paciente 104 porque o 103 já estava agendado na vaga 1.
+
+### Testar a C2 no notebook
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Get-Content -Encoding utf8 -Raw .\tests\test_simulator.py | docker compose exec -T streamlit python -
+```
+
+O teste padrão lê o banco e simula falhas HTTP no AppTest. As opções `--reject OFERTA PACIENTE VAGA` e `--accept OFERTA PACIENTE VAGA`, após `python -`, acionam a B2 de produção e alteram o cenário sintético. Execute cada operação somente com autorização e os IDs atuais do banco.
 
 ## Validação manual e diagnóstico
 

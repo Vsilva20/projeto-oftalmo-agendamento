@@ -7,9 +7,9 @@
 | B1 | Automação de cancelamento | Concluída, publicada e validada por HTTP e PostgreSQL |
 | B2 | Automação de respostas | Concluída, publicada e validada por HTTP e PostgreSQL |
 | C1 | Dashboard | Concluída e validada no notebook |
-| C2 | Simulador do paciente | Próxima etapa, aguarda autorização |
+| C2 | Simulador do paciente | Concluída e validada no notebook |
 | D1 | Machine Learning (opcional) | Pendente |
-| E1 | Integração e demonstração | Pendente |
+| E1 | Integração e demonstração | Próxima etapa obrigatória, aguarda autorização |
 
 ## A1 — Infraestrutura
 
@@ -131,3 +131,37 @@ Validação no notebook em 30/11/2026, na branch `develop`. O dashboard está di
 | Correção durante a validação | O primeiro teste detectou um rótulo de entidade aplicado à tabela resumida de atividade. A correção separou os rótulos da visão geral e do histórico. Os testes e a navegação foram repetidos com sucesso. |
 
 A oferta 3 foi mantida no cenário sintético, sem reset. O roteiro completo de concorrência da A2 permanece pendente. A C2 é a próxima etapa e aguarda autorização.
+
+## C2 — Simulador do paciente
+
+Concluída e validada no notebook em 30/11/2026, na branch `develop`. A navegação nativa do Streamlit agora inclui **Atendimento simulado**, separado das seis páginas da C1. A página usa o mesmo tema e dispõe o seletor e os controles à esquerda, com a conversa à direita. A inspeção no navegador foi feita em 1920 × 1080.
+
+- `dashboard/simulator.py` reconstrói oferta, recusa, aceite e expiração com `st.chat_message`. O histórico vem do banco e a confirmação do atendimento usa o agendamento vinculado à oferta. O controle pode mostrar o ID da reoferta, e cada conversa exibe apenas as ofertas do paciente selecionado.
+- `dashboard/database.py` lista pacientes e conta pendências válidas em `oftalmo.patients` e `oftalmo.slot_offers`. A leitura parametrizada por paciente liga ofertas a `oftalmo.appointment_slots`, `oftalmo.waiting_list` e ao agendamento criado pela oferta, ligado por `oftalmo.appointments.source_offer_id`.
+- `dashboard/services.py` valida a estrutura da resposta de `POST /webhook/offers/respond` usando a URL interna configurada. Em caso de timeout ou resposta incerta, o usuário precisa atualizar as mensagens antes de tentar novamente. Uma pendência vencida é identificada na leitura e uma expiração persistida é exibida como encerrada.
+- `dashboard/app.py` registrou a rota e `Dockerfile` e `.dockerignore` incluem o novo módulo para builds futuros. A validação usou o bind mount existente e as dependências da C1.
+
+### Testes no notebook
+
+| Testes | Evidência observada |
+| --- | --- |
+| C2-T01 a T04 | Navegação aberta no navegador. AppTest verificou seleção, conversa sem ofertas, procedimento, data e prazo da oferta real. |
+| C2-T05 a T07 | A recusa da oferta 3 pela página chamou a B2. O paciente 102 voltou à fila com prioridade e data de entrada preservadas. A oferta 5 apareceu para o paciente 104. |
+| C2-T08 a T13 | O aceite autorizado da oferta 5 pela página chamou a B2 e criou o agendamento 102. A confirmação reapareceu ao abrir outra sessão, as ações foram removidas e o seletor isolou as conversas. |
+| C2-T14 | AppTest simulou pendência vencida, expiração registrada e HTTP 410. As ações desapareceram nos dois estados vencidos. Também foram testados timeout sem repetição de POST e resposta com ID divergente. |
+| C2-T15 e T16 | A Visão geral exibiu duas recuperações acumuladas. A suíte da C1 passou para as seis páginas. PostgreSQL confirmou vaga 4 ocupada, paciente 104 agendado e os eventos de recusa, reoferta, aceite e recuperação. |
+
+O primeiro teste real passou pela recusa e interrompeu ao procurar a reoferta para 103, que já estava agendado na vaga 1. O PostgreSQL escolheu 104 conforme a fila atual. Após autorização específica, o teste foi retomado pelo aceite da oferta 5. O teste reutilizável `tests/test_simulator.py` passou a separar as duas operações e identifica a reoferta com os IDs persistidos.
+
+A vaga 1 permaneceu com a recuperação anterior e a vaga 4 ficou recuperada pelo paciente 104. No encerramento, o banco mostrava duas vagas recuperadas ocupadas, 48 pacientes na fila ativa e uma oferta pendente na vaga 6. O Streamlit respondeu HTTP 200. Houve um erro transitório de importação durante a edição com recarga automática, seguido de AppTest e navegação aprovados e sem novas exceções nos logs. O cenário foi mantido sem reset. O teste completo de concorrência da A2 segue pendente. A E1 é a próxima etapa obrigatória. D1 permanece opcional.
+
+## C2.1 — Refinamento visual do simulador
+
+Validado no notebook em 30/11/2026, na branch `develop`. O simulador usa duas áreas, com controle compacto e conversa em destaque. A conversa ganhou cabeçalho próprio, padrão local no fundo, balões distintos por remetente, horários, separadores de datas e rodapé informativo. Os botões nativos aparecem em sequência abaixo da oferta válida. O estado vazio permanece dentro da conversa.
+
+- `dashboard/simulator.py` renderiza HTML controlado com os valores do PostgreSQL escapados e horários em `America/Sao_Paulo`. `dashboard/simulator.css` limita o estilo às chaves dos containers do simulador. `dashboard/Dockerfile` e `dashboard/.dockerignore` incluem o CSS para builds futuros. O teste usou o bind mount existente.
+- `tests/test_simulator.py` verifica o HTML exibido e as duas ações nativas. AppTest validou os payloads de aceite e recusa com transporte simulado, além de seleção, histórico, expiração, HTTP 410, timeout e remoção das ações depois da resposta. A suíte das seis páginas administrativas também passou.
+- A inspeção no navegador em 1920 × 1080 mostrou a oferta válida 4 do paciente 108, o aceite registrado da oferta 5, duas recusas do paciente 102 e a conversa vazia do paciente 101. A Agenda foi aberta depois da inspeção e permaneceu com o tema institucional. As capturas de oferta e aceite foram exibidas durante a verificação.
+- O cliente existente chamou a B2 publicada com duas respostas duplicadas na oferta 5 já encerrada. Ambas retornaram conflito, com estado, eventos e indicadores iguais antes e depois da verificação. O Streamlit respondeu HTTP 200. Sem reset ou nova resposta persistida.
+
+O histórico usa um container rolável nativo. Como o Streamlit renderiza cada botão em seu próprio elemento, o conjunto de respostas rápidas fica em um bloco irmão do balão, estilizado para parecer parte da mesma oferta. A etapa E1 aguarda autorização.

@@ -77,7 +77,19 @@ def cancel_appointment(appointment_id):
 
 
 def respond_to_offer(offer_id, response):
-    """Cliente reutilizável para a futura interface do paciente."""
+    """Envia a decisão e verifica a forma da confirmação da B2."""
     if response not in ("accept", "reject"):
         raise ValueError("A resposta da oferta deve ser accept ou reject.")
-    return _post("/webhook/offers/respond", {"offer_id": offer_id, "response": response})
+
+    result = _post("/webhook/offers/respond", {"offer_id": offer_id, "response": response})
+    if response == "accept":
+        appointment_id = result.get("appointment_id")
+        valid = result.get("status") == "accepted" and type(appointment_id) is int and appointment_id > 0
+    else:
+        next_offer = result.get("next_offer_id")
+        valid = result.get("status") == "rejected" and "next_offer_id" in result and (
+            next_offer is None or (type(next_offer) is int and next_offer > 0 and next_offer != offer_id)
+        )
+    if not valid or type(result.get("offer_id")) is not int or result["offer_id"] != offer_id:
+        raise WebhookError("O resultado da resposta não pôde ser confirmado.", uncertain=True)
+    return result
