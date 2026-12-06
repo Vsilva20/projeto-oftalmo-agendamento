@@ -3,6 +3,7 @@
 import pandas as pd
 import streamlit as st
 
+APP_NAME = "ESPERIA"
 TIMEZONE = "America/Sao_Paulo"
 APPOINTMENT_STATUS = {
     "scheduled": "Agendado", "cancelled": "Cancelado",

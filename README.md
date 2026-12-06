@@ -1,4 +1,4 @@
-# HealthTech — Oftalmologia SCS
+# ESPERIA
 
 MVP acadêmico de Inteligência Artificial da USCS voltado à gestão de filas oftalmológicas de São Caetano do Sul. A demonstração pretende recuperar vagas liberadas por cancelamentos, identificar pacientes elegíveis, oferecer consultas e acompanhar indicadores operacionais.
 

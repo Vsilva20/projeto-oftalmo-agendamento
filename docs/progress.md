@@ -182,3 +182,9 @@ Homologação concluída em 30/11/2026 no notebook, na branch `develop`. O fluxo
 | Cenário inicial e prontidão | PASS. Reset final confirmado com 150 pacientes, 100 vagas, 90 agendamentos, 50 entradas na fila, zero ofertas, eventos e recuperações. O agendamento 1 está futuro e a vaga 1 ocupada. AppTest confirmou os indicadores iniciais e a conversa vazia. |
 
 Limites da liberação acadêmica. O roteiro completo de concorrência segue pendente. As ofertas vencidas são identificadas pela interface e a B2 trata uma tentativa de resposta fora do prazo. A expiração periódica e Machine Learning ficaram fora do MVP. O projeto usa dados sintéticos, critérios experimentais e comunicação simulada em ambiente local. A validação não se estende a produção ou eficácia clínica.
+
+## Identidade visual ESPERIA
+
+Em 05/12/2026, a marca ESPERIA foi aplicada ao título das abas, à visão geral e à central do simulador. A barra lateral usa a imagem original fornecida, com texto alternativo, e o tema adota o verde-petróleo nos controles principais. A imagem também faz parte do build do Streamlit.
+
+No desktop foram conferidos a sintaxe Python, o arquivo PNG, sua inclusão no build e o contraste do novo verde-petróleo com branco. A verificação visual no navegador e o AppTest do dashboard permanecem pendentes no notebook.

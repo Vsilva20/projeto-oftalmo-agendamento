@@ -7,6 +7,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt
 
 COPY app.py database.py services.py components.py views.py simulator.py simulator.css .
 COPY .streamlit .streamlit
+COPY assets/esperia.png assets/esperia.png
 
 EXPOSE 8501
 

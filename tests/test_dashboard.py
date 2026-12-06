@@ -31,7 +31,7 @@ def metric_values(app):
 def validate_pages():
     overview = AppTest.from_file(str(Path.cwd() / "app.py"), default_timeout=30).run()
     assert not overview.exception, overview.exception
-    assert overview.title[0].value == "HealthTech — Oftalmologia SCS"
+    assert overview.title[0].value == "ESPERIA"
     metrics = db.indicators()
     values = metric_values(overview)
     for label, key in {

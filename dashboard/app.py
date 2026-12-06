@@ -1,13 +1,11 @@
+from pathlib import Path
+
 import streamlit as st
 
+from components import APP_NAME
 from database import DatabaseUnavailable
 from simulator import simulator
 from views import agenda, diagnosis, history, offer_page, overview, queue
-
-st.set_page_config(page_title="HealthTech — Oftalmologia SCS", layout="wide", initial_sidebar_state="expanded")
-with st.sidebar:
-    st.markdown("**HealthTech — Oftalmologia SCS**")
-    st.button("Atualizar dados", key="refresh_data", width="stretch")
 
 page = st.navigation(
     {
@@ -25,6 +23,19 @@ page = st.navigation(
     },
     expanded=True,
 )
+st.set_page_config(
+    page_title=f"{page.title} | {APP_NAME}",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+with st.sidebar:
+    st.image(
+        Path(__file__).with_name("assets") / "esperia.png",
+        width="stretch",
+        alt=f"{APP_NAME} — Cada vaga encontra alguém.",
+    )
+    st.button("Atualizar dados", key="refresh_data", width="stretch")
+
 st.caption("Ambiente demonstrativo — Dados fictícios")
 try:
     page.run()

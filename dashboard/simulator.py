@@ -9,7 +9,7 @@ import streamlit as st
 
 import database as db
 import services
-from components import OFFER_STATUS, TIMEZONE
+from components import APP_NAME, OFFER_STATUS, TIMEZONE
 
 
 def _when(value):
@@ -64,11 +64,10 @@ MONTHS = (
     "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 )
 
-CHAT_HEADER = """
+CHAT_HEADER = f"""
 <header class="sim-chat-header">
-    <span class="sim-chat-logo" aria-hidden="true">✚</span>
     <div class="sim-chat-identity">
-        <strong>Central de Atendimento Oftalmo SCS</strong>
+        <strong>Central {APP_NAME}</strong>
         <span>Atendimento automatizado</span>
     </div>
     <span class="sim-chat-tag">Simulação</span>
@@ -94,7 +93,7 @@ def _date_separator(day, today):
 
 def _bubble(content, timestamp, *, sent=False):
     direction = "sent" if sent else "received"
-    label = "Paciente" if sent else "Central de atendimento"
+    label = "Paciente" if sent else f"Central {APP_NAME}"
     mark = '<span class="sim-recorded" title="Resposta registrada" aria-label="Resposta registrada">✓</span>' if sent else ""
     return (
         f'<article class="sim-bubble sim-{direction}" aria-label="{label}">'

@@ -10,3 +10,5 @@
 !.streamlit/config.toml
 !simulator.py
 !simulator.css
+!assets/
+!assets/esperia.png

@@ -7,7 +7,7 @@ import streamlit as st
 import database as db
 import services
 from components import (
-    APPOINTMENT_STATUS, AVAILABILITY, ENTITY_TYPE, EVENT_TYPE, OFFER_STATUS,
+    APP_NAME, APPOINTMENT_STATUS, AVAILABILITY, ENTITY_TYPE, EVENT_TYPE, OFFER_STATUS,
     PRIORITY, QUEUE_STATUS, SLOT_STATUS, TIMEZONE, date_filter, filter_pick, local_times,
     number, view_table,
 )
@@ -44,7 +44,7 @@ def overview():
     active = db.waiting_list().query("status in ['waiting', 'offered']")
     recent = db.events(limit=6)
 
-    st.title("HealthTech — Oftalmologia SCS")
+    st.title(APP_NAME)
     st.caption("Gestão inteligente da capacidade de atendimento")
     primary = st.columns(4)
     primary[0].metric("Consultas futuras", number(metrics.future_scheduled), border=True)

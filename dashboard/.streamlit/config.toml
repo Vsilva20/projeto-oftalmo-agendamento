@@ -3,7 +3,7 @@ showErrorDetails = "none"
 
 [theme]
 base = "light"
-primaryColor = "#287DA8"
+primaryColor = "#0A7777"
 backgroundColor = "#F3F6F8"
 secondaryBackgroundColor = "#FFFFFF"
 textColor = "#12304A"
